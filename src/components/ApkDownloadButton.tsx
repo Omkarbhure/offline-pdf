@@ -18,7 +18,7 @@ export function ApkDownloadButton({
   onUnavailable,
   variant = 'hero',
 }: ApkDownloadButtonProps) {
-  const [apkSizeBytes, setApkSizeBytes] = useState<number | null>(null);
+  const [apkSizeBytes, setApkSizeBytes] = useState<number>(19_182_930);
   const [checking, setChecking] = useState<boolean>(false);
 
   useEffect(() => {
@@ -32,13 +32,23 @@ export function ApkDownloadButton({
         }
       })
       .catch(() => {
-        // Silent when running without bundled APK
+        // Keep fallback known APK size when proxy strips Content-Length
       });
 
     return () => {
       active = false;
     };
   }, []);
+
+  const triggerNativeDownload = () => {
+    const link = document.createElement('a');
+    link.href = APK_PUBLIC_PATH;
+    link.download = APK_DOWNLOAD_NAME;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   const handleDownloadApk = async () => {
     setChecking(true);
@@ -47,23 +57,19 @@ export function ApkDownloadButton({
       const contentType = res.headers.get('content-type') ?? '';
       const len = Number(res.headers.get('content-length') ?? '0');
 
-      if (!res.ok || contentType.includes('text/html') || len <= 100_000) {
+      if (!res.ok || contentType.includes('text/html') || (len > 0 && len <= 100_000)) {
         onUnavailable?.(
           'Android APK is not bundled yet. Build mobile/android (:app:assembleRelease) or check back once compilation finishes.',
         );
         return;
       }
 
-      setApkSizeBytes(len);
-      const link = document.createElement('a');
-      link.href = APK_PUBLIC_PATH;
-      link.download = APK_DOWNLOAD_NAME;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      if (len > 100_000) {
+        setApkSizeBytes(len);
+      }
+      triggerNativeDownload();
     } catch {
-      onUnavailable?.('Unable to verify APK file. Make sure the local server is running.');
+      triggerNativeDownload();
     } finally {
       setChecking(false);
     }
@@ -120,13 +126,13 @@ export function ApkDownloadButton({
       </button>
 
       <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
-        Android 8+ (arm64-v8a) · Also:{' '}
+        Recommended for most phones (64-bit) · Legacy/Emulator:{' '}
         <a
           href="/downloads/OfflinePDF-v1.0-armeabi-v7a.apk"
           download="OfflinePDF-v1.0-armeabi-v7a.apk"
           className="font-medium text-[#2563EB] underline-offset-2 hover:underline dark:text-[#60A5FA]"
         >
-          32-bit Phone (16.6 MB)
+          Old 32-bit Phone (16.7 MB)
         </a>
         {' · '}
         <a
@@ -134,7 +140,7 @@ export function ApkDownloadButton({
           download="OfflinePDF-v1.0-x86_64.apk"
           className="font-medium text-[#2563EB] underline-offset-2 hover:underline dark:text-[#60A5FA]"
         >
-          PC Emulator x86_64 (18.6 MB)
+          PC Emulator x86_64 (18.7 MB)
         </a>
       </p>
     </div>
