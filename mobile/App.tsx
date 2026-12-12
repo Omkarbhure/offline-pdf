@@ -1,0 +1,68 @@
+import React, { useEffect } from 'react';
+import { StatusBar, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppNavigator } from './src/navigation/AppNavigator';
+import { getHistoryItems, initHistoryDb } from './src/services/historyService';
+import { useAppStore } from './src/store/useAppStore';
+import { useTheme } from './src/theme/useTheme';
+
+function AppShell() {
+  const theme = useTheme();
+  const setHistory = useAppStore((state) => state.setHistory);
+  const setHistoryLoading = useAppStore((state) => state.setHistoryLoading);
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrapLocalDb() {
+      setHistoryLoading(true);
+      try {
+        await initHistoryDb();
+        const items = await getHistoryItems();
+        if (active) {
+          setHistory(items);
+        }
+      } catch {
+        if (active) {
+          setHistory([]);
+        }
+      } finally {
+        if (active) {
+          setHistoryLoading(false);
+        }
+      }
+    }
+
+    bootstrapLocalDb();
+    return () => {
+      active = false;
+    };
+  }, [setHistory, setHistoryLoading]);
+
+  return (
+    <>
+      <StatusBar
+        barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
+      <AppNavigator />
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <AppShell />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

@@ -1,0 +1,137 @@
+name: Android Offline QA & Play Store Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa-and-offline-audit:
+    name: Typecheck, Lint, Jest Benchmarks & Manifest Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Enforce TypeScript strict mode
+        run: npm run typecheck
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Jest unit and benchmark tests
+        run: npm test -- --ci --verbose
+
+      - name: Audit source AndroidManifest.xml (zero INTERNET permission)
+        run: |
+          chmod +x scripts/verify-offline-manifest.sh
+          ./scripts/verify-offline-manifest.sh --source-only
+
+  build-and-release:
+    name: Build Signed Release AAB & Verify Merged Manifest
+    needs: qa-and-offline-audit
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('mobile/android/**/*.gradle*', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - name: Set up Ruby & Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+          working-directory: mobile
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Merge & Audit Compiled Release Manifest (Post-Dependency Merge)
+        run: |
+          chmod +x scripts/verify-offline-manifest.sh
+          ./scripts/verify-offline-manifest.sh --generate
+
+      - name: Decode Android Release Keystore
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
+
+      - name: Build Signed Release AAB via Fastlane (ProGuard/R8 Enabled)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bundle exec fastlane android build_release
+
+      - name: Re-verify Built Release AAB Manifest
+        run: ./scripts/verify-offline-manifest.sh
+
+      - name: Upload Release AAB & Merged Manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-pdf-converter-release
+          path: |
+            mobile/android/app/build/outputs/bundle/release/*.aab
+            mobile/android/app/build/intermediates/merged_manifests/release/**/AndroidManifest.xml
+          retention-days: 14
+
+      - name: Deploy to Play Store Internal Track (Tagged Releases)
+        if: startsWith(github.ref, 'refs/tags/v') && secrets.PLAY_STORE_JSON_KEY != ''
+        env:
+          PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}
+        run: |
+          echo "${PLAY_STORE_JSON_KEY}" > "${RUNNER_TEMP}/play-store-key.json"
+          PLAY_STORE_JSON_KEY_PATH="${RUNNER_TEMP}/play-store-key.json" bundle exec fastlane android deploy_internal

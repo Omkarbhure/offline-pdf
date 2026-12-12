@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+mobile/node_modules/
+
+# Production web build (rebuilt via npm run build)
+dist/
+
+# Environment & signing secrets
+.env
+.env.*
+*.jks
+*upload*.keystore
+*release*.keystore
+*.p12
+*.mobileprovision
+play-store*.json
+
+# Android / Gradle / Native build outputs
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/.cxx/
+mobile/android/local.properties
+mobile/android/*.hprof
+hs_err_pid*.log
+
+# iOS / Xcode / CocoaPods
+mobile/ios/Pods/
+mobile/ios/build/
+mobile/ios/*.xcworkspace/xcuserdata/
+mobile/ios/*.xcodeproj/xcuserdata/
+
+# Metro / Jest / Coverage
+.metro-health-check*
+mobile/coverage/
+
+# Logs & OS junk
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+.DS_Store
+Thumbs.db

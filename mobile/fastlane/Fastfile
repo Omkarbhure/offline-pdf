@@ -1,0 +1,59 @@
+default_platform(:android)
+
+platform :android do
+  desc 'Run TypeScript check, ESLint, Jest tests, and offline manifest audit'
+  lane :qa do
+    sh('npm run typecheck')
+    sh('npm run lint')
+    sh('npm test -- --ci')
+    sh('bash scripts/verify-offline-manifest.sh --source-only')
+  end
+
+  desc 'Verify compiled release manifest contains zero network permissions'
+  lane :verify_manifest do
+    sh('bash scripts/verify-offline-manifest.sh --generate')
+  end
+
+  desc 'Build signed release Android App Bundle (.aab) with ProGuard/R8 enabled'
+  lane :build_release do
+    verify_manifest
+
+    keystore_path = ENV.fetch('ANDROID_KEYSTORE_PATH') do
+      UI.user_error!('ANDROID_KEYSTORE_PATH is required for signed release builds.')
+    end
+
+    gradle(
+      project_dir: 'android',
+      task: 'bundle',
+      build_type: 'Release',
+      print_command: false,
+      properties: {
+        'android.injected.signing.store.file' => keystore_path,
+        'android.injected.signing.store.password' => ENV.fetch('ANDROID_KEYSTORE_PASSWORD'),
+        'android.injected.signing.key.alias' => ENV.fetch('ANDROID_KEY_ALIAS'),
+        'android.injected.signing.key.password' => ENV.fetch('ANDROID_KEY_PASSWORD'),
+        'android.enableR8.fullMode' => 'true',
+      },
+    )
+
+    sh('bash scripts/verify-offline-manifest.sh')
+  end
+
+  desc 'Build signed AAB and upload to Google Play Console Internal Testing track'
+  lane :deploy_internal do
+    build_release
+
+    json_key_path = ENV.fetch('PLAY_STORE_JSON_KEY_PATH') do
+      UI.user_error!('PLAY_STORE_JSON_KEY_PATH is required for Play Store uploads.')
+    end
+
+    upload_to_play_store(
+      track: 'internal',
+      aab: 'android/app/build/outputs/bundle/release/app-release.aab',
+      json_key: json_key_path,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+end
