@@ -55,8 +55,16 @@ export async function runOcrExtraction(
     await ensureDirExists(APP_OUTPUTS_DIR);
     await ensureDirExists(TEMP_JOBS_DIR);
 
-    const isPdf =
+    const normalizedPath = normalizeFsPath(inputUri);
+    let isPdf =
       mimeType.toLowerCase().includes('pdf') || inputUri.toLowerCase().endsWith('.pdf');
+
+    if (!isPdf && (await RNFS.exists(normalizedPath))) {
+      const head = await RNFS.read(normalizedPath, 5, 0, 'ascii').catch(() => '');
+      if (head.startsWith('%PDF-')) {
+        isPdf = true;
+      }
+    }
 
     let pageImagePaths: string[];
     if (isPdf) {
@@ -99,6 +107,16 @@ export async function runOcrExtraction(
           imgBytes[1] === 0x50 &&
           imgBytes[2] === 0x4e &&
           imgBytes[3] === 0x47;
+        const isJpeg =
+          imgBytes.length >= 2 && imgBytes[0] === 0xff && imgBytes[1] === 0xd8;
+
+        if (!isPng && !isJpeg) {
+          throw new PdfServiceError(
+            'CORRUPTED_PDF',
+            'Only PDF, JPG, and PNG files are supported for Searchable PDF. Select Plain Text (.txt) for other image formats.',
+          );
+        }
+
         const embeddedImg = isPng
           ? await searchableDoc.embedPng(imgBytes)
           : await searchableDoc.embedJpg(imgBytes);
@@ -115,27 +133,36 @@ export async function runOcrExtraction(
         });
 
         // Overlay invisible selectable text lines aligned to ML Kit bounding boxes
-        for (const block of recognition.blocks) {
-          for (const line of block.lines) {
+        for (const block of recognition.blocks ?? []) {
+          for (const line of block.lines ?? []) {
             const safeLine = line.text.replace(/[^\x20-\x7E]/g, ' ').trim();
             if (!safeLine) {
               continue;
             }
             const frame = line.frame ?? block.frame;
-            const x = frame ? Math.max(0, frame.left) : 24;
-            const fontSize = frame ? Math.max(8, Math.min(48, frame.height * 0.85)) : 12;
-            const y = frame
+            const hasValidFrame =
+              frame &&
+              Number.isFinite(frame.left) &&
+              Number.isFinite(frame.top) &&
+              Number.isFinite(frame.height);
+            const x = hasValidFrame ? Math.max(0, frame.left) : 24;
+            const fontSize = hasValidFrame ? Math.max(8, Math.min(48, frame.height * 0.85)) : 12;
+            const y = hasValidFrame
               ? Math.max(0, pageHeight - (frame.top + frame.height))
               : pageHeight - 36;
 
-            page.drawText(safeLine, {
-              x,
-              y,
-              size: fontSize,
-              font: embeddedFont,
-              color: rgb(0, 0, 0),
-              opacity: 0,
-            });
+            try {
+              page.drawText(safeLine, {
+                x,
+                y,
+                size: fontSize,
+                font: embeddedFont,
+                color: rgb(0, 0, 0),
+                opacity: 0,
+              });
+            } catch {
+              // Skip unencodable characters without failing searchable PDF output
+            }
           }
         }
       }

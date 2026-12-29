@@ -619,7 +619,9 @@ export function ProgressResultScreen({ route, navigation }: Props) {
             </Pressable>
 
             <View style={styles.secondaryRow}>
-              {lastResult.mimeType === 'application/pdf' && (
+              {(lastResult.mimeType === 'application/pdf' ||
+                lastResult.mimeType === 'text/plain' ||
+                lastResult.mimeType.startsWith('image/')) && (
                 <Pressable
                   testID="result-open-viewer"
                   onPress={handleOpenViewer}
@@ -631,7 +633,7 @@ export function ProgressResultScreen({ route, navigation }: Props) {
                 >
                   <Eye size={17} color={theme.primary} />
                   <Text style={[styles.secondaryBtnText, { color: theme.textPrimary }]}>
-                    Open in Viewer
+                    {lastResult.mimeType === 'text/plain' ? 'View Text' : 'Open in Viewer'}
                   </Text>
                 </Pressable>
               )}

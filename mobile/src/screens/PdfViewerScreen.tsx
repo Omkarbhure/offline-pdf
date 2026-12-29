@@ -1,19 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import RNFS from 'react-native-fs';
 import Pdf from 'react-native-pdf';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCircle, Lock } from 'lucide-react-native';
 import { RootStackParamList } from '../navigation/types';
 import { useTheme } from '../theme/useTheme';
+import { normalizeFsPath } from '../utils/tempCache';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PdfViewer'>;
 
@@ -33,6 +37,10 @@ function toFileUri(pathOrUri: string): string {
 export function PdfViewerScreen({ route, navigation }: Props) {
   const theme = useTheme();
   const fileUri = toFileUri(route.params.filePath);
+  const lowerPath = route.params.filePath.toLowerCase();
+  const isTextFile = lowerPath.endsWith('.txt');
+  const isImageFile =
+    lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg') || lowerPath.endsWith('.png');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -41,6 +49,29 @@ export function PdfViewerScreen({ route, navigation }: Props) {
   const [passwordModalVisible, setPasswordModalVisible] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
+  const [textContent, setTextContent] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isTextFile) {
+      return;
+    }
+    let active = true;
+    RNFS.readFile(normalizeFsPath(route.params.filePath), 'utf8')
+      .then((content) => {
+        if (active) {
+          setTextContent(content);
+          setViewerError(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setViewerError('Could not read text output file.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [isTextFile, route.params.filePath]);
 
   // Security 4.3: Wipe volatile password state immediately on screen unmount
   useEffect(() => {
@@ -106,6 +137,34 @@ export function PdfViewerScreen({ route, navigation }: Props) {
               <Text style={styles.backBtnText}>Go Back</Text>
             </Pressable>
           </View>
+        </View>
+      ) : isTextFile ? (
+        <ScrollView
+          contentContainerStyle={styles.textScrollContent}
+          showsVerticalScrollIndicator
+        >
+          <View
+            style={[
+              styles.textCard,
+              { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+            ]}
+          >
+            <Text style={[styles.textHint, { color: theme.textSecondary }]}>
+              Extracted Text (Tap and hold to select &amp; copy)
+            </Text>
+            <Text selectable style={[styles.textBody, { color: theme.textPrimary }]}>
+              {textContent ?? 'Loading extracted text...'}
+            </Text>
+          </View>
+        </ScrollView>
+      ) : isImageFile ? (
+        <View style={styles.viewerWrap}>
+          <Image
+            source={{ uri: fileUri }}
+            resizeMode="contain"
+            onError={() => setViewerError('Could not load exported image.')}
+            style={styles.imageView}
+          />
         </View>
       ) : (
         <View style={styles.viewerWrap}>
@@ -236,6 +295,16 @@ export function PdfViewerScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   viewerWrap: { flex: 1, position: 'relative' },
+  imageView: { flex: 1, width: '100%', height: '100%' },
+  textScrollContent: { padding: 16 },
+  textCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
+  },
+  textHint: { fontSize: 12, fontWeight: '600' },
+  textBody: { fontSize: 15, lineHeight: 23 },
   pdfView: { flex: 1, width: '100%', height: '100%' },
   pageBadge: {
     position: 'absolute',
