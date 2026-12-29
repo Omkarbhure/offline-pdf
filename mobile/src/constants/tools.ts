@@ -74,39 +74,6 @@ export const PDF_TOOLS: ToolDefinition[] = [
     acceptedMimeTypes: ['text/plain'],
     iconName: 'FileType',
   },
-  {
-    id: 'annotate-pdf',
-    operationType: 'ANNOTATE_PDF',
-    title: 'Sign & Annotate',
-    subtitle: 'Draw, highlight & sign PDFs',
-    allowMultiple: false,
-    supportsReorder: false,
-    acceptedMimeTypes: ['application/pdf'],
-    iconName: 'PenTool',
-  },
-  {
-    id: 'batch-convert',
-    operationType: 'COMPRESS_PDF',
-    title: 'Batch Convert',
-    subtitle: 'FIFO queue up to 50 files',
-    allowMultiple: true,
-    supportsReorder: false,
-    acceptedMimeTypes: ['application/pdf', 'image/jpeg', 'image/png'],
-    iconName: 'Layers',
-  },
-  {
-    id: 'office-to-pdf',
-    operationType: 'OFFICE_TO_PDF',
-    title: 'Office to PDF',
-    subtitle: 'Offline .docx & .xlsx to PDF',
-    allowMultiple: false,
-    supportsReorder: false,
-    acceptedMimeTypes: [
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    ],
-    iconName: 'FileSpreadsheet',
-  },
 ];
 
 export function getToolById(toolId: ToolDefinition['id']): ToolDefinition {
