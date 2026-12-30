@@ -1,4 +1,5 @@
 import { Cpu, HardDrive, Lock, ShieldCheck, Smartphone, WifiOff } from 'lucide-react';
+import { APK_DOWNLOADS_ENABLED } from '../constants/apkDownloads';
 import { ApkDownloadButton } from './ApkDownloadButton';
 import { RevealOnScroll } from './RevealOnScroll';
 
@@ -195,27 +196,29 @@ export function PrivacyArchitecture3D({ onJumpToConverter }: PrivacyArchitecture
           ))}
         </div>
 
-        {/* Dedicated Android App Download Banner */}
-        <RevealOnScroll delayMs={140}>
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#1E293B] bg-gradient-to-br from-[#0F172A] via-[#161B26] to-[#1E3A8A]/70 p-6 text-white shadow-xl sm:flex-row sm:items-center sm:p-8">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/30 bg-[#10B981]/15 px-3 py-1 text-xs font-semibold text-[#34D399]">
-                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Android Native Companion (Airplane-Mode Ready)</span>
+        {/* Dedicated Android App Download Banner (hidden until new signed APKs are verified) */}
+        {APK_DOWNLOADS_ENABLED && (
+          <RevealOnScroll delayMs={140}>
+            <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#1E293B] bg-gradient-to-br from-[#0F172A] via-[#161B26] to-[#1E3A8A]/70 p-6 text-white shadow-xl sm:flex-row sm:items-center sm:p-8">
+              <div className="max-w-xl">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/30 bg-[#10B981]/15 px-3 py-1 text-xs font-semibold text-[#34D399]">
+                  <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Android Native Companion (Airplane-Mode Ready)</span>
+                </div>
+                <h3 className="mt-3 text-xl font-bold sm:text-2xl">
+                  Need Split PDF, Offline OCR &amp; Text to PDF?
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                  Install the signed release Android APK locally for Images to PDF, Merge, Split, Compress, PDF to Images, Offline OCR, and Text to PDF—runs with zero INTERNET permission using Kotlin PdfRenderer &amp; on-device ML Kit.
+                </p>
               </div>
-              <h3 className="mt-3 text-xl font-bold sm:text-2xl">
-                Need Split PDF, Offline OCR &amp; Text to PDF?
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-                Install the signed release Android APK locally for Images to PDF, Merge, Split, Compress, PDF to Images, Offline OCR, and Text to PDF—runs with zero INTERNET permission using Kotlin PdfRenderer &amp; on-device ML Kit.
-              </p>
-            </div>
 
-            <div className="w-full shrink-0 sm:w-auto">
-              <ApkDownloadButton variant="banner" />
+              <div className="w-full shrink-0 sm:w-auto">
+                <ApkDownloadButton variant="banner" />
+              </div>
             </div>
-          </div>
-        </RevealOnScroll>
+          </RevealOnScroll>
+        )}
       </section>
     </>
   );

@@ -1,4 +1,5 @@
 import { ShieldCheck, FileText, Sun, Moon, Smartphone } from 'lucide-react';
+import { APK_ARTIFACTS, APK_DOWNLOADS_ENABLED } from '../constants/apkDownloads';
 import { WebThemeMode } from '../hooks/useThemeMode';
 
 interface HeaderProps {
@@ -64,15 +65,17 @@ export function Header({ theme, onToggleTheme }: HeaderProps) {
             )}
           </button>
 
-          <a
-            href="/downloads/OfflinePDF-v1.0.apk"
-            download="OfflinePDF-v1.0.apk"
-            aria-label="Download OfflinePDF Android APK"
-            className="hidden min-h-12 items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 text-xs font-semibold text-white shadow-xs transition-all duration-150 hover:bg-[#1D4ED8] active:scale-[0.98] sm:inline-flex"
-          >
-            <Smartphone className="h-4 w-4" aria-hidden="true" />
-            <span>Android APK</span>
-          </a>
+          {APK_DOWNLOADS_ENABLED && (
+            <a
+              href={APK_ARTIFACTS.arm64.path}
+              download={APK_ARTIFACTS.arm64.filename}
+              aria-label="Download OfflinePDF Android APK"
+              className="hidden min-h-12 items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 text-xs font-semibold text-white shadow-xs transition-all duration-150 hover:bg-[#1D4ED8] active:scale-[0.98] sm:inline-flex"
+            >
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
+              <span>Android APK</span>
+            </a>
+          )}
         </div>
       </div>
     </header>

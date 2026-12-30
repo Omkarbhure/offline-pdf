@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Loader2, Smartphone } from 'lucide-react';
+import { APK_ARTIFACTS, APK_DOWNLOADS_ENABLED } from '../constants/apkDownloads';
 import { formatFileSize } from '../utils/fileHelpers';
 
 interface ApkDownloadButtonProps {
@@ -7,21 +8,23 @@ interface ApkDownloadButtonProps {
   variant?: 'hero' | 'banner';
 }
 
-const APK_PUBLIC_PATH = '/downloads/OfflinePDF-v1.0.apk';
-const APK_DOWNLOAD_NAME = 'OfflinePDF-v1.0.apk';
+const APK_PUBLIC_PATH = APK_ARTIFACTS.arm64.path;
+const APK_DOWNLOAD_NAME = APK_ARTIFACTS.arm64.filename;
 
 /**
  * Provides a direct local APK download button that verifies the compiled
  * .apk binary is served (never falling back to an HTML SPA page).
+ * Hidden while stale APKs are awaiting fresh release-signed verification.
  */
 export function ApkDownloadButton({
   onUnavailable,
   variant = 'hero',
 }: ApkDownloadButtonProps) {
-  const [apkSizeBytes, setApkSizeBytes] = useState<number>(19_182_930);
+  const [apkSizeBytes, setApkSizeBytes] = useState<number>(APK_ARTIFACTS.arm64.fallbackBytes);
   const [checking, setChecking] = useState<boolean>(false);
 
   useEffect(() => {
+    if (!APK_DOWNLOADS_ENABLED) return;
     let active = true;
     fetch(APK_PUBLIC_PATH, { method: 'HEAD' })
       .then((res) => {
@@ -39,6 +42,10 @@ export function ApkDownloadButton({
       active = false;
     };
   }, []);
+
+  if (!APK_DOWNLOADS_ENABLED) {
+    return null;
+  }
 
   const triggerNativeDownload = () => {
     const link = document.createElement('a');

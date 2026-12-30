@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Lock, WifiOff } from 'lucide-react';
 import { useRef } from 'react';
+import { APK_DOWNLOADS_ENABLED } from './constants/apkDownloads';
 import { ActionFooter } from './components/ActionFooter';
 import { ApkDownloadButton } from './components/ApkDownloadButton';
 import { CompressionOptions } from './components/CompressionOptions';
@@ -96,9 +97,11 @@ export default function App() {
                 </span>
               </div>
 
-              <div className="animate-hero-enter hero-delay-3 mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-                <ApkDownloadButton variant="hero" />
-              </div>
+              {APK_DOWNLOADS_ENABLED && (
+                <div className="animate-hero-enter hero-delay-3 mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+                  <ApkDownloadButton variant="hero" />
+                </div>
+              )}
 
               {/* 3D Floating Isometric Scene reactive to outputFormat */}
               <div className="animate-hero-enter hero-delay-4 mt-6">
