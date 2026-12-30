@@ -1,4 +1,4 @@
-export const APK_DOWNLOADS_ENABLED: boolean = false;
+export const APK_DOWNLOADS_ENABLED: boolean = true;
 
 const buildMeta =
   typeof __APK_BUILD_METADATA__ !== 'undefined'

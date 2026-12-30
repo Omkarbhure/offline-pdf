@@ -31,8 +31,8 @@
 
 ## Android APKs (`public/downloads/`) Status
 
-> [!NOTE]
-> Web APK download buttons are hidden (`APK_DOWNLOADS_ENABLED = false` in [apkDownloads.ts](src/constants/apkDownloads.ts)) until newly signed split APKs are rebuilt with a fresh release keystore and verified via `apksigner verify --print-certs` and `aapt2 dump permissions`. APK byte sizes are injected dynamically at build time in [vite.config.ts](vite.config.ts) (`__APK_BUILD_METADATA__`).
+> [!WARNING]
+> The APK download buttons are enabled (`APK_DOWNLOADS_ENABLED = true` in [apkDownloads.ts](src/constants/apkDownloads.ts)), currently serving the pre-built `29-12-2026` split APKs in `public/downloads/`. Those binaries predate the latest manifest permission, backup, cache, sharing/saving, and memory-limit updates and should be replaced by rebuilding with a fresh release keystore verified via `apksigner verify --print-certs` and `aapt2 dump permissions`. APK byte sizes are injected dynamically at build time in [vite.config.ts](vite.config.ts) (`__APK_BUILD_METADATA__`).
 
 Follow [mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md](mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md) to generate a production keystore outside the repository, configure CI secrets, rebuild split APKs + AAB, and verify them cleanly.
 

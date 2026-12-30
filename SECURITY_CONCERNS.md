@@ -20,7 +20,7 @@
 
 1. **Android Keystore & Release Signing (`mobile/android/app/build.gradle`, `mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md`)**
    - Release builds fail unless `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` (or injected Gradle signing props) are set.
-   - Stale APK downloads on the web app are hidden (`APK_DOWNLOADS_ENABLED = false`) pending fresh release-signed APK rebuild and verification.
+   - Web APK download buttons (`APK_DOWNLOADS_ENABLED = true`) remain visible at user request pointing to the `29-12-2026` pre-built APKs until Task 13 rebuilds and verifies fresh release-signed APKs.
 2. **Android Sharing & Scoped Storage Export (`FileExportModule.kt`, `exportService.ts`, `file_paths.xml`)**
    - Android sharing uses `FileProvider` `content://` URIs confined strictly to `filesDir/outputs/` with `ACTION_SEND`, `ClipData`, and `FLAG_GRANT_READ_URI_PERMISSION` (`file_paths.xml` exposes `outputs/` only).
    - Android saving uses Storage Access Framework `ACTION_CREATE_DOCUMENT`, sanitizes filenames against path traversal and reserved characters (`sanitizeExportFilename`), streams via buffered I/O, and handles user cancellation cleanly without false errors.
