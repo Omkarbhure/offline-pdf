@@ -69,6 +69,14 @@ export function FormatSelector({
           ? 'Use "Add PDF to Merge" above to queue 2 or more PDF files in order.'
           : activeFormat.description}
       </p>
+
+      {(activeFormat.id === 'docx' || activeFormat.id === 'xlsx') && (
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/35 dark:text-amber-200">
+          {activeFormat.id === 'docx'
+            ? 'Text-layer extraction only: scanned/image PDFs (no OCR in browser) and complex layouts, images, or custom fonts are not preserved.'
+            : 'Text-layer table detection only: scanned/image PDFs without selectable text produce placeholder rows (use Android Offline OCR for scans).'}
+        </p>
+      )}
     </div>
   );
 }

@@ -76,8 +76,16 @@ export function usePdfConverter() {
           ),
         );
       })
-      .catch(() => {
-        // Non-fatal: thumbnail stays as clean type badge if PDF is encrypted
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+        if (msg.includes('password') || msg.includes('encrypt')) {
+          setSelectedFiles((prev) =>
+            prev.map((item) => (item.id === info.id ? { ...item, isEncrypted: true } : item)),
+          );
+          setErrorMessage(
+            'This PDF is password protected. Remove the password first—browser tools cannot decrypt encrypted PDFs.',
+          );
+        }
       });
   }, []);
 

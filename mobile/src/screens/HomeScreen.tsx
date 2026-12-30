@@ -132,6 +132,17 @@ export function HomeScreen() {
             </View>
           ))}
         </View>
+
+        <View
+          style={[
+            styles.limitsNote,
+            { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+          ]}
+        >
+          <Text style={[styles.limitsNoteText, { color: theme.textSecondary }]}>
+            Encrypted PDFs open in PDF Viewer only (unprotect before converting). For PDF→DOCX or PDF→XLSX, use the LocalPDF Web app.
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -227,5 +238,16 @@ const styles = StyleSheet.create({
   },
   gridSpacer: {
     flex: 1,
+  },
+  limitsNote: {
+    marginTop: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  limitsNoteText: {
+    fontSize: 12,
+    lineHeight: 17,
   },
 });

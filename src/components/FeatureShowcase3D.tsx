@@ -182,6 +182,13 @@ export function FeatureShowcase3D({ onSelectTool }: FeatureShowcase3DProps) {
           );
         })}
       </div>
+
+      <p className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs leading-relaxed text-[#64748B] dark:border-[#2D3748] dark:bg-[#161B26] dark:text-[#94A3B8]">
+        <strong className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+          Web vs. Mobile capabilities:
+        </strong>{' '}
+        Browser tools handle PDF→DOCX, PDF→JPG (ZIP), PDF→XLSX, Size-Wise Compress, Merge, and Images→PDF (for unencrypted PDFs; DOCX/XLSX require a selectable text layer). Split PDF, Text→PDF, Offline ML Kit OCR, and local encrypted PDF viewing are available in the Android app.
+      </p>
     </section>
   );
 }

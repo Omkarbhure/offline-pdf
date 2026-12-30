@@ -115,6 +115,11 @@ export function FileCard({
                     {file.pageCount} {file.pageCount === 1 ? 'page' : 'pages'}
                   </span>
                 )}
+                {file.isEncrypted && (
+                  <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                    Password protected (unlock before converting)
+                  </span>
+                )}
               </div>
             </div>
 

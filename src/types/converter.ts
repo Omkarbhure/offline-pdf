@@ -40,6 +40,7 @@ export interface SelectedFileInfo {
   kind: 'pdf' | 'image';
   thumbnailUrl?: string;
   pageCount?: number;
+  isEncrypted?: boolean;
 }
 
 export interface ConvertedOutput {

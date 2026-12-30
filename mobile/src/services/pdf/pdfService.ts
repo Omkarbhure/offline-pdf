@@ -86,7 +86,10 @@ function mapPdfLoadError(error: unknown): never {
     rawMessage.includes('password') ||
     rawMessage.includes('encryptedpdf')
   ) {
-    throw new PdfServiceError('PASSWORD_PROTECTED', 'This PDF is password protected.');
+    throw new PdfServiceError(
+      'PASSWORD_PROTECTED',
+      'This PDF is password protected. Open it in PDF Viewer to read, or unprotect it before merging, splitting, or compressing.',
+    );
   }
   throw new PdfServiceError('CORRUPTED_PDF', 'Corrupted PDF file.');
 }

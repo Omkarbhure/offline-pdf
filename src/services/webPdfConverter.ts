@@ -43,7 +43,9 @@ function escapeXml(value: string): string {
 function mapPdfJsError(error: unknown): Error {
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   if (message.includes('password') || message.includes('encrypted')) {
-    return new Error('This PDF is password protected.');
+    return new Error(
+      'This PDF is password protected. Unlock or remove the password first—browser conversion tools do not decrypt encrypted PDFs.',
+    );
   }
   return new Error('Unable to read this PDF file. Please verify it is not corrupted.');
 }
@@ -289,7 +291,7 @@ async function convertPdfToDocxBlob(
   });
   const note =
     pagesWithText === 0
-      ? 'Scanned/image-only PDF detected — no selectable text layer was found.'
+      ? 'Scanned/image-only PDF detected — no selectable text layer was found. Browser DOCX export requires selectable text; use Android Offline OCR for scans.'
       : undefined;
   return { blob, note };
 }
@@ -328,7 +330,7 @@ async function convertPdfToXlsxBlob(
   });
   const note =
     pagesWithText === 0
-      ? 'Scanned/image-only PDF detected — no selectable table text was found.'
+      ? 'Scanned/image-only PDF detected — no selectable table text was found. Browser XLSX export requires selectable text; use Android Offline OCR for scans.'
       : undefined;
   return { blob, note };
 }
