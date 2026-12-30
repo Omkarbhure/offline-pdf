@@ -1,6 +1,6 @@
 # App Store Optimization (ASO) — Store Listing Copy
 
-Aligned strictly with **OfflinePDF** (`com.pdfconverter`): zero internet permission, zero cloud uploads, fast on-device PDF toolkit.
+Aligned strictly with **OfflinePDF** (`com.omkarbhure.offlinepdf`): zero internet permission, zero cloud uploads, fast on-device PDF toolkit.
 
 ---
 
@@ -22,9 +22,9 @@ Aligned strictly with **OfflinePDF** (`com.pdfconverter`): zero internet permiss
 
 ## 3. Full Store Description (4,000 Characters Max)
 
-> **Ready-to-paste copy (~2,080 characters — well within Play Store & App Store 4,000-char limit):**
+> **Ready-to-paste copy (~1,820 characters — well within Play Store & App Store 4,000-char limit):**
 
-**Convert, merge, split, compress, sign, and OCR PDFs — 100% offline on your phone.**
+**Convert, merge, split, compress, and OCR PDFs — 100% offline on your phone.**
 
 Tired of uploading sensitive bank statements, contracts, IDs, or class notes to random cloud servers? **OfflinePDF** processes every document strictly on your device. There are no accounts, no cloud queues, no ads, and **no internet permission** in the app—so your files never leave your phone.
 
@@ -35,16 +35,14 @@ Tired of uploading sensitive bank statements, contracts, IDs, or class notes to 
 * **Compress PDF:** Shrink large PDFs using Low, Medium, or High native compression and see exact before/after file size savings.
 * **PDF to Images:** Export PDF pages as crisp PNG or JPG images page-by-page.
 * **Offline OCR Text Extract:** Extract editable text (`.txt`) or create searchable PDFs from scans and photos using on-device ML Kit—no internet required.
-* **Sign & Annotate PDFs:** Draw, highlight, add text notes, and place reusable vector signatures stored locally in encrypted device storage.
-* **Word & Excel to PDF:** Convert `.docx` documents and `.xlsx` spreadsheets locally without uploading to external servers.
-* **Batch Convert & Auto-Watch:** Process up to 50 files in a memory-safe queue or enable local folder watching for hands-free offline conversion.
-* **Fast Offline PDF Viewer:** Smooth pinch-to-zoom reading with local password prompts for encrypted PDFs (passwords are never stored).
+* **Text to PDF:** Convert plain `.txt` files or pasted notes cleanly into paginated A4 or Letter PDFs.
+* **Fast Offline PDF Viewer:** Smooth pinch-to-zoom reading with local password prompts for encrypted PDFs (passwords are held strictly in RAM and never stored).
 
 ### Built for Privacy & Lightweight Speed
-* **Zero Internet Permission:** Verified at build time—the Android release manifest contains no `INTERNET` permission.
+* **Zero Internet Permission:** Verified at build time—the Android release manifest contains no `INTERNET`, `ACCESS_NETWORK_STATE`, or `ACCESS_WIFI_STATE` permissions.
 * **3-Tap Simplicity:** Pick your files, confirm options, and convert in 3 taps or fewer.
-* **3 GB RAM Safe:** Streams large 300+ page PDFs page-by-page without crashing budget phones, and automatically clears temporary cache files after every job.
-* **Light & Dark Themes:** Designed for comfortable day and night reading with instant system Share Sheet export and local conversion history.
+* **3 GB RAM Safe:** Streams large PDFs page-by-page, automatically purges temporary cache files on cold start and after every job, and supports **Clear History** / **Don't save history** controls.
+* **Light & Dark Themes:** Designed for comfortable day and night reading with secure Android `FileProvider` Share Sheet sharing and system file-picker (`ACTION_CREATE_DOCUMENT`) saving.
 
 **Your documents belong to you. Keep them offline.**
 
@@ -68,11 +66,11 @@ Tired of uploading sensitive bank statements, contracts, IDs, or class notes to 
 13. `offline ocr scanner`
 14. `image to text offline`
 15. `searchable pdf maker`
-16. `sign pdf offline`
-17. `pdf annotation app`
-18. `docx to pdf offline`
-19. `excel to pdf converter`
-20. `batch pdf converter`
+16. `pdf splitter offline`
+17. `png to pdf converter`
+18. `offline pdf tools`
+19. `pdf compressor mb to kb`
+20. `private pdf merger`
 21. `no upload pdf tool`
 22. `local pdf reader`
 23. `password pdf viewer`
@@ -81,6 +79,6 @@ Tired of uploading sensitive bank statements, contracts, IDs, or class notes to 
 
 ### Apple App Store Connect — 100-Character Keywords Field
 ```
-pdf,converter,offline,merge,split,compress,ocr,scanner,sign,annotate,docx,xlsx,image,private,local
+pdf,converter,offline,merge,split,compress,ocr,scanner,jpg,png,text,reader,viewer,private,local
 ```
-*(Exact length: 98 characters — zero wasted spaces, strictly <= 100 characters.)*
+*(Exact length: 95 characters — zero wasted spaces, strictly <= 100 characters.)*

@@ -36,25 +36,25 @@ Visual Identity: **60% Cool Alabaster (`#F8FAFC`) / Deep Obsidian (`#0B0F19`) ·
 * **Background:** Emerald Green (`#10B981`) accent glow over Cool Alabaster (`#F8FAFC`).
 * **Headline:** `Shrink Heavy PDFs by up to 75% Locally`
 * **Sub-caption:** `Choose Low, Medium, or High Compression with Live Savings`
-* **UI Screen State:** `ProgressResultScreen` in **Completed State** showing the morphed Emerald Green (`#10B981`) `"Download File"` CTA, before/after comparison (`18.4 MB → 4.6 MB · 75% Saved`), and `Open in Viewer` / `Share` buttons.
+* **UI Screen State:** `ProgressResultScreen` in **Completed State** showing the morphed Emerald Green (`#10B981`) badge, before/after comparison (`18.4 MB → 4.6 MB · 75% Saved`), and `Open in Viewer`, `Save` (SAF `ACTION_CREATE_DOCUMENT`), and `Share` (`FileProvider`) buttons.
 * **Visual Callouts:**
   - Highlighted Emerald stat pill: `18.4 MB → 4.6 MB (-75%)`
 
-### Slide 5 — Sign, Highlight & Annotate Locally
+### Slide 5 — Offline PDF Viewer & Volatile Password Lock
 * **Background:** Cool Alabaster (`#F8FAFC`) with Trust Blue (`#2563EB`) frame.
-* **Headline:** `Sign & Annotate Anywhere`
-* **Sub-caption:** `Vector Signatures, Highlights & Notes Saved Encrypted on Device`
-* **UI Screen State:** `AnnotatePdfScreen` displaying an active contract page with yellow highlight stroke, a Navy Blue (`#1E3A8A`) vector signature placed cleanly, and the sticky bottom Emerald Green `"Apply & Save PDF"` button.
+* **Headline:** `Read & Unlock Encrypted PDFs Offline`
+* **Sub-caption:** `Smooth Pinch-to-Zoom Viewing with Memory-Only Password Prompts`
+* **UI Screen State:** `PdfViewerScreen` displaying a document page with the page counter badge (`Page 3 of 12`) and an inset callout of the local password modal noting passwords stay strictly in volatile RAM.
 * **Visual Callouts:**
-  - Inset zoom callout of `SignaturePadModal` showing ink colors (`Black`, `Navy`, `Crimson`).
+  - Pill badge: `"Volatile RAM Password · Never Saved"`
 
-### Slide 6 — Batch Queue, Office Conversion & Dark Mode
+### Slide 6 — History Privacy Controls & Dark Mode
 * **Background:** Deep Obsidian (`#0B0F19`) Dark Mode showcase (`FR-13`).
-* **Headline:** `Batch Convert, Office & Dark Mode`
-* **Sub-caption:** `Queue 50 Files, Convert .DOCX/.XLSX & Watch Local Folders`
-* **UI Screen State:** Split showcase featuring `BatchQueueScreen` in Dark Mode (`#161B26` cards, Trust Blue `Processing` pill, Emerald Green `Done` pills) alongside `SettingsScreen` showing Dark Theme + Auto-Convert Folder Watch active.
+* **Headline:** `Full History Privacy & Dark Mode`
+* **Sub-caption:** `Pause History Anytime, Clear Records in One Tap, or Use Dark Mode`
+* **UI Screen State:** Split showcase featuring `HistoryScreen` in Dark Mode (`#161B26` cards, `Clear History`, Open/Share/Delete actions) alongside `SettingsScreen` showing Dark Theme + `"Don't save history"` + `0 Network Permissions` verified badge.
 * **Visual Callouts:**
-  - Pill badge: `"3 GB RAM Safe · FIFO Sequential Queue"`
+  - Pill badge: `"3 GB RAM Safe · Auto Cache Purge"`
 
 ---
 
