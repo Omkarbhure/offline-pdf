@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Lock, Sparkles, WifiOff } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Lock, WifiOff } from 'lucide-react';
 import { useRef } from 'react';
 import { ActionFooter } from './components/ActionFooter';
 import { ApkDownloadButton } from './components/ApkDownloadButton';
@@ -70,48 +70,45 @@ export default function App() {
           <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr]">
             {/* Left column: Headline, trust markers & 3D floating preview */}
             <div className="text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] shadow-xs dark:border-[#2D3748] dark:bg-[#161B26] dark:text-[#F8FAFC]">
-                <Sparkles className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
-                <span>Local WebAssembly + Canvas PDF Engine</span>
-              </div>
-
-              <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] sm:text-5xl sm:leading-[1.12]">
+              <h1 className="animate-hero-enter font-display text-4xl font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] sm:text-5xl sm:leading-[1.08]">
                 Convert &amp; compress PDFs{' '}
-                <span className="text-[#2563EB] dark:text-[#60A5FA]">100% locally.</span>
+                <span className="animate-gradient-text bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#10B981] bg-clip-text text-transparent dark:from-[#60A5FA] dark:via-[#3B82F6] dark:to-[#34D399]">
+                  100% locally.
+                </span>
               </h1>
 
-              <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#64748B] dark:text-[#94A3B8] sm:text-base lg:mx-0">
+              <p className="animate-hero-enter hero-delay-1 mx-auto mt-4 max-w-xl text-sm leading-relaxed text-[#64748B] dark:text-[#94A3B8] sm:text-base lg:mx-0">
                 Turn PDFs into DOCX, JPG, or Excel spreadsheets, merge multiple documents, turn photos into PDFs, or shrink heavy files with live quality preview—zero cloud uploads.
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-[#64748B] dark:text-[#94A3B8] lg:justify-start">
-                <span className="inline-flex items-center gap-1.5">
+              <div className="animate-hero-enter hero-delay-2 mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-[#64748B] dark:text-[#94A3B8] lg:justify-start">
+                <span className="inline-flex items-center gap-1.5 transition-transform duration-200 hover:-translate-y-0.5">
                   <CheckCircle2 className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
                   No account required
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 transition-transform duration-200 hover:-translate-y-0.5">
                   <WifiOff className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
                   Works offline in browser
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5 transition-transform duration-200 hover:-translate-y-0.5">
                   <Lock className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
                   Files stay on your device
                 </span>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <div className="animate-hero-enter hero-delay-3 mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
                 <ApkDownloadButton variant="hero" />
               </div>
 
               {/* 3D Floating Isometric Scene reactive to outputFormat */}
-              <div className="mt-6">
-                <HeroScene3D activeFormat={outputFormat} />
+              <div className="animate-hero-enter hero-delay-4 mt-6">
+                <HeroScene3D activeFormat={outputFormat} onPreviewFormat={setOutputFormat} />
               </div>
             </div>
 
             {/* Right column: Main Responsive Converter Card + Volatile Session Drawer */}
-            <div id="converter" ref={converterCardRef} className="scroll-mt-24">
-              <div className="mx-auto w-[92vw] max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.12)] dark:border-[#2D3748] dark:bg-[#161B26] dark:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.45)] sm:w-full sm:p-8">
+            <div id="converter" ref={converterCardRef} className="animate-hero-enter hero-delay-2 scroll-mt-24">
+              <div className="mx-auto w-[92vw] max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.12)] transition-shadow duration-300 hover:shadow-[0_24px_60px_-15px_rgba(37,99,235,0.16)] dark:border-[#2D3748] dark:bg-[#161B26] dark:shadow-[0_20px_50px_-15px_rgba(0,0,0,0.45)] sm:w-full sm:p-8">
                 {errorMessage && (
                   <div
                     role="alert"
@@ -193,7 +190,7 @@ export default function App() {
 
       <footer className="border-t border-[#E2E8F0] bg-white py-6 dark:border-[#2D3748] dark:bg-[#161B26]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-[#64748B] dark:text-[#94A3B8] sm:flex-row sm:px-6">
-          <span>LocalPDF • Privacy-First Offline Document Converter</span>
+          <span>LocalPDF • Omkar Bhure</span>
           <span>Runs completely locally in your browser RAM</span>
         </div>
       </footer>

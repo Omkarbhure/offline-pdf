@@ -6,13 +6,20 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          'Inter',
+          '"Plus Jakarta Sans Variable"',
           'ui-sans-serif',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
           'Roboto',
+          'sans-serif',
+        ],
+        display: [
+          '"Space Grotesk Variable"',
+          '"Plus Jakarta Sans Variable"',
+          'ui-sans-serif',
+          'system-ui',
           'sans-serif',
         ],
       },

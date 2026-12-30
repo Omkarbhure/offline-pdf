@@ -22,9 +22,6 @@ export function Header({ theme, onToggleTheme }: HeaderProps) {
             <span className="block truncate text-base font-semibold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
               LocalPDF
             </span>
-            <span className="hidden text-xs text-[#64748B] dark:text-[#94A3B8] sm:block">
-              Zero-Upload Studio
-            </span>
           </div>
         </a>
 

@@ -204,10 +204,10 @@ export function PrivacyArchitecture3D({ onJumpToConverter }: PrivacyArchitecture
                 <span>Android Native Companion (Airplane-Mode Ready)</span>
               </div>
               <h3 className="mt-3 text-xl font-bold sm:text-2xl">
-                Need Split, Offline OCR &amp; Digital Signatures?
+                Need Split PDF, Offline OCR &amp; Text to PDF?
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-                Install the signed release Android APK locally. Runs with zero INTERNET permission using Kotlin PdfRenderer &amp; on-device ML Kit.
+                Install the signed release Android APK locally for Images to PDF, Merge, Split, Compress, PDF to Images, Offline OCR, and Text to PDF—runs with zero INTERNET permission using Kotlin PdfRenderer &amp; on-device ML Kit.
               </p>
             </div>
 
