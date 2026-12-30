@@ -14,7 +14,7 @@ platform :android do
     sh('bash scripts/verify-offline-manifest.sh --generate')
   end
 
-  desc 'Build signed release Android App Bundle (.aab) with ProGuard/R8 enabled'
+  desc 'Build signed release AAB and split APKs with ProGuard/R8 enabled'
   lane :build_release do
     verify_manifest
 
@@ -22,18 +22,20 @@ platform :android do
       UI.user_error!('ANDROID_KEYSTORE_PATH is required for signed release builds.')
     end
 
+    signing_props = {
+      'android.injected.signing.store.file' => keystore_path,
+      'android.injected.signing.store.password' => ENV.fetch('ANDROID_KEYSTORE_PASSWORD'),
+      'android.injected.signing.key.alias' => ENV.fetch('ANDROID_KEY_ALIAS'),
+      'android.injected.signing.key.password' => ENV.fetch('ANDROID_KEY_PASSWORD'),
+      'android.enableR8.fullMode' => 'true',
+    }
+
     gradle(
       project_dir: 'android',
-      task: 'bundle',
+      task: 'bundle assemble',
       build_type: 'Release',
       print_command: false,
-      properties: {
-        'android.injected.signing.store.file' => keystore_path,
-        'android.injected.signing.store.password' => ENV.fetch('ANDROID_KEYSTORE_PASSWORD'),
-        'android.injected.signing.key.alias' => ENV.fetch('ANDROID_KEY_ALIAS'),
-        'android.injected.signing.key.password' => ENV.fetch('ANDROID_KEY_PASSWORD'),
-        'android.enableR8.fullMode' => 'true',
-      },
+      properties: signing_props,
     )
 
     sh('bash scripts/verify-offline-manifest.sh')

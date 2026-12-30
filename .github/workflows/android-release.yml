@@ -96,36 +96,64 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Install bundletool CLI
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bin"
+          curl -fsSL -o "${RUNNER_TEMP}/bin/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar"
+          printf '#!/usr/bin/env bash\nexec java -jar "%s/bin/bundletool.jar" "$@"\n' "${RUNNER_TEMP}" > "${RUNNER_TEMP}/bin/bundletool"
+          chmod +x "${RUNNER_TEMP}/bin/bundletool"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+
       - name: Merge & Audit Compiled Release Manifest (Post-Dependency Merge)
         run: |
           chmod +x scripts/verify-offline-manifest.sh
           ./scripts/verify-offline-manifest.sh --generate
 
       - name: Decode Android Release Keystore
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is required for signed release builds." >&2
+            exit 1
+          fi
           echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
 
-      - name: Build Signed Release AAB via Fastlane (ProGuard/R8 Enabled)
+      - name: Build Signed Release AAB & Split APKs via Fastlane (ProGuard/R8 Enabled)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bundle exec fastlane android build_release
 
-      - name: Re-verify Built Release AAB Manifest
-        run: ./scripts/verify-offline-manifest.sh
+      - name: Verify Split APK Signatures & Generate SHA-256 Checksums
+        run: |
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -type f -name "apksigner" | sort -V | tail -n 1)"
+          if [ -z "${APKSIGNER}" ]; then
+            echo "ERROR: apksigner not found in ANDROID_HOME/build-tools." >&2
+            exit 1
+          fi
+          mkdir -p android/app/build/outputs/checksums
+          for apk in android/app/build/outputs/apk/release/app-*-release.apk; do
+            "${APKSIGNER}" verify --verbose "${apk}"
+          done
+          (
+            cd android/app/build/outputs
+            sha256sum apk/release/app-*-release.apk bundle/release/app-release.aab > checksums/SHA256SUMS.txt
+          )
+          cat android/app/build/outputs/checksums/SHA256SUMS.txt
 
-      - name: Upload Release AAB & Merged Manifest
+      - name: Upload Signed Split APKs, AAB, Checksums & Merged Manifest
         uses: actions/upload-artifact@v4
         with:
           name: offline-pdf-converter-release
           path: |
-            mobile/android/app/build/outputs/bundle/release/*.aab
-            mobile/android/app/build/intermediates/merged_manifests/release/**/AndroidManifest.xml
+            mobile/android/app/build/outputs/apk/release/app-*-release.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+            mobile/android/app/build/outputs/checksums/SHA256SUMS.txt
+            mobile/android/app/build/intermediates/merged_manifest/release/**/AndroidManifest.xml
           retention-days: 14
 
       - name: Deploy to Play Store Internal Track (Tagged Releases)
