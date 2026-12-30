@@ -14,11 +14,6 @@ const SOURCE_ALLOWED_PERMISSIONS = new Set([
 const MERGED_ALLOWED_PERMISSIONS = new Set([
   'android.permission.READ_EXTERNAL_STORAGE',
   'android.permission.WRITE_EXTERNAL_STORAGE',
-  'android.permission.WAKE_LOCK',
-  'android.permission.ACCESS_WIFI_STATE',
-  'android.permission.DOWNLOAD_WITHOUT_NOTIFICATION',
-  'android.permission.RECEIVE_BOOT_COMPLETED',
-  'android.permission.FOREGROUND_SERVICE',
   'com.omkarbhure.offlinepdf.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
 ]);
 
