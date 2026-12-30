@@ -1,21 +1,25 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FileText, ShieldCheck, X } from 'lucide-react-native';
+import { EyeOff, FileText, ShieldCheck, Trash2, X } from 'lucide-react-native';
 import {
   PRIVACY_POLICY_EFFECTIVE_DATE,
   PRIVACY_POLICY_SECTIONS,
 } from '../constants/privacyPolicyHtml';
+import { clearAllHistory, setHistorySavingEnabled } from '../services/historyService';
 import { useAppStore } from '../store/useAppStore';
 import { useTheme } from '../theme/useTheme';
 import { ThemePreference } from '../types/models';
+import { cleanupTempPaths } from '../utils/tempCache';
 
 const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'System' },
@@ -31,8 +35,45 @@ export function SettingsScreen() {
   const theme = useTheme();
   const themePreference = useAppStore((state) => state.themePreference);
   const setThemePreference = useAppStore((state) => state.setThemePreference);
+  const history = useAppStore((state) => state.history);
+  const clearHistoryStore = useAppStore((state) => state.clearHistory);
+  const dontSaveHistory = useAppStore((state) => state.dontSaveHistory);
+  const setDontSaveHistory = useAppStore((state) => state.setDontSaveHistory);
 
   const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
+
+  const handleToggleDontSaveHistory = (value: boolean) => {
+    setDontSaveHistory(value);
+    setHistorySavingEnabled(!value).catch(() => {});
+  };
+
+  const handleClearHistory = () => {
+    Alert.alert(
+      'Clear History?',
+      'Deletes all saved conversion records from SQLite and removes internal output copies.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear History',
+          style: 'destructive',
+          onPress: () => {
+            const outputPaths = history.map((item) => item.outputPath);
+            clearAllHistory()
+              .then(() => {
+                clearHistoryStore();
+                return cleanupTempPaths(outputPaths);
+              })
+              .then(() => {
+                Alert.alert('History Cleared', 'All saved local conversion records have been removed.');
+              })
+              .catch(() => {
+                Alert.alert('Error', 'Unable to clear history.');
+              });
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <SafeAreaView
@@ -110,6 +151,52 @@ export function SettingsScreen() {
               );
             })}
           </View>
+        </View>
+
+        {/* Conversion History Privacy Controls */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
+          ]}
+        >
+          <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+            History Privacy
+          </Text>
+
+          <View style={styles.switchRow}>
+            <View style={styles.switchLabelWrap}>
+              <EyeOff size={18} color={theme.primary} />
+              <View style={styles.flexOne}>
+                <Text style={[styles.actionRowText, { color: theme.textPrimary }]}>
+                  Don&apos;t save history
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.textSecondary }]}>
+                  Skip recording filenames and output paths in local SQLite.
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={dontSaveHistory}
+              onValueChange={handleToggleDontSaveHistory}
+              accessibilityLabel="Don't save history"
+              trackColor={{ false: theme.surfaceBorder, true: theme.primary }}
+            />
+          </View>
+
+          <Pressable
+            onPress={handleClearHistory}
+            accessibilityRole="button"
+            style={[
+              styles.actionRow,
+              { backgroundColor: theme.dangerTint, borderColor: theme.danger },
+            ]}
+          >
+            <Trash2 size={18} color={theme.danger} />
+            <Text style={[styles.actionRowText, { color: theme.danger }]}>
+              Clear History ({history.length})
+            </Text>
+          </Pressable>
         </View>
       </ScrollView>
 
@@ -200,6 +287,19 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   actionRowText: { flex: 1, fontSize: 14, fontWeight: '600' },
+  switchRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  switchLabelWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.55)',

@@ -3,7 +3,11 @@ import { StatusBar, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppNavigator } from './src/navigation/AppNavigator';
-import { getHistoryItems, initHistoryDb } from './src/services/historyService';
+import {
+  getHistoryItems,
+  getHistorySavingEnabled,
+  initHistoryDb,
+} from './src/services/historyService';
 import { useAppStore } from './src/store/useAppStore';
 import { useTheme } from './src/theme/useTheme';
 import { clearStaleTempCaches } from './src/utils/tempCache';
@@ -12,6 +16,7 @@ function AppShell() {
   const theme = useTheme();
   const setHistory = useAppStore((state) => state.setHistory);
   const setHistoryLoading = useAppStore((state) => state.setHistoryLoading);
+  const setDontSaveHistory = useAppStore((state) => state.setDontSaveHistory);
 
   useEffect(() => {
     let active = true;
@@ -20,9 +25,13 @@ function AppShell() {
       setHistoryLoading(true);
       try {
         await initHistoryDb();
-        const items = await getHistoryItems();
+        const [items, savingEnabled] = await Promise.all([
+          getHistoryItems(),
+          getHistorySavingEnabled(),
+        ]);
         if (active) {
           setHistory(items);
+          setDontSaveHistory(!savingEnabled);
         }
       } catch {
         if (active) {
@@ -45,7 +54,7 @@ function AppShell() {
     return () => {
       active = false;
     };
-  }, [setHistory, setHistoryLoading]);
+  }, [setDontSaveHistory, setHistory, setHistoryLoading]);
 
   return (
     <>

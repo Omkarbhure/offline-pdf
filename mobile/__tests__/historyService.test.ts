@@ -8,6 +8,7 @@ interface MockRow {
 }
 
 const mockStore = new Map<string, MockRow>();
+const mockPrefs = new Map<string, string>();
 
 jest.mock('react-native-sqlite-storage', () => ({
   enablePromise: jest.fn(),
@@ -17,7 +18,24 @@ jest.mock('react-native-sqlite-storage', () => ({
       if (normalized.startsWith('CREATE TABLE') || normalized.startsWith('CREATE INDEX')) {
         return [{ rows: { length: 0, item: () => undefined } }];
       }
-      if (normalized.startsWith('INSERT OR REPLACE')) {
+      if (normalized.startsWith('INSERT OR REPLACE INTO APP_PREFERENCES')) {
+        const [key, value] = params as [string, string];
+        mockPrefs.set(key, value);
+        return [{ rows: { length: 0, item: () => undefined } }];
+      }
+      if (normalized.startsWith('SELECT VALUE FROM APP_PREFERENCES')) {
+        const val = mockPrefs.get(String(params[0]));
+        const items = val === undefined ? [] : [{ value: val }];
+        return [
+          {
+            rows: {
+              length: items.length,
+              item: (idx: number) => items[idx],
+            },
+          },
+        ];
+      }
+      if (normalized.startsWith('INSERT OR REPLACE INTO HISTORY_ITEMS')) {
         const [id, operation_type, input_names, output_path, output_size_bytes, created_at] = params as [
           string,
           string,
@@ -71,12 +89,15 @@ import {
   closeHistoryDb,
   deleteHistoryItem,
   getHistoryItems,
+  getHistorySavingEnabled,
   initHistoryDb,
+  setHistorySavingEnabled,
 } from '../src/services/historyService';
 
 describe('historyService SQLite CRUD tests', () => {
   beforeEach(async () => {
     mockStore.clear();
+    mockPrefs.clear();
     await initHistoryDb();
   });
 
@@ -115,5 +136,13 @@ describe('historyService SQLite CRUD tests', () => {
 
     await clearAllHistory();
     expect(await getHistoryItems()).toEqual([]);
+  });
+
+  it("persists the Don't save history preference locally", async () => {
+    expect(await getHistorySavingEnabled()).toBe(true);
+    await setHistorySavingEnabled(false);
+    expect(await getHistorySavingEnabled()).toBe(false);
+    await setHistorySavingEnabled(true);
+    expect(await getHistorySavingEnabled()).toBe(true);
   });
 });

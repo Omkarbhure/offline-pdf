@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Clock, Eye, FileText, Share2, Trash2 } from 'lucide-react-native';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { shareLocalFile } from '../services/file/exportService';
-import { deleteHistoryItem, getHistoryItems } from '../services/historyService';
+import { clearAllHistory, deleteHistoryItem, getHistoryItems } from '../services/historyService';
 import { useAppStore } from '../store/useAppStore';
 import { useTheme } from '../theme/useTheme';
 import { HistoryItem } from '../types/models';
@@ -41,8 +41,10 @@ export function HistoryScreen() {
   const navigation = useNavigation<HistoryNavigationProp>();
 
   const history = useAppStore((state) => state.history);
+  const dontSaveHistory = useAppStore((state) => state.dontSaveHistory);
   const setHistory = useAppStore((state) => state.setHistory);
   const removeHistoryItemById = useAppStore((state) => state.removeHistoryItemById);
+  const clearHistoryStore = useAppStore((state) => state.clearHistory);
 
   useFocusEffect(
     useCallback(() => {
@@ -56,6 +58,31 @@ export function HistoryScreen() {
     await deleteHistoryItem(item.id);
     removeHistoryItemById(item.id);
     await cleanupTempPaths([item.outputPath]);
+  };
+
+  const handleClearAllHistory = () => {
+    Alert.alert(
+      'Clear All History?',
+      'Removes all saved history records and deletes their internal output copies.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear History',
+          style: 'destructive',
+          onPress: () => {
+            const pathsToRemove = history.map((entry) => entry.outputPath);
+            clearAllHistory()
+              .then(() => {
+                clearHistoryStore();
+                return cleanupTempPaths(pathsToRemove);
+              })
+              .catch(() => {
+                Alert.alert('Error', 'Unable to clear history.');
+              });
+          },
+        },
+      ],
+    );
   };
 
   const handleOpen = async (item: HistoryItem) => {
@@ -172,12 +199,35 @@ export function HistoryScreen() {
       style={[styles.safeArea, { backgroundColor: theme.background }]}
     >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          Conversion History
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Stored locally on your device
-        </Text>
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              Conversion History
+            </Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              {dontSaveHistory
+                ? 'History saving is paused in Settings'
+                : 'Stored locally on your device'}
+            </Text>
+          </View>
+
+          {history.length > 0 && (
+            <Pressable
+              onPress={handleClearAllHistory}
+              accessibilityRole="button"
+              accessibilityLabel="Clear History"
+              style={[
+                styles.clearAllBtn,
+                { backgroundColor: theme.dangerTint, borderColor: theme.danger },
+              ]}
+            >
+              <Trash2 size={15} color={theme.danger} />
+              <Text style={[styles.clearAllText, { color: theme.danger }]}>
+                Clear History
+              </Text>
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {history.length === 0 ? (
@@ -208,6 +258,22 @@ export function HistoryScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  clearAllBtn: {
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  clearAllText: { fontSize: 13, fontWeight: '700' },
   title: { fontSize: 22, fontWeight: '800' },
   subtitle: { fontSize: 13, marginTop: 2 },
   listContent: { padding: 16, gap: 12, paddingBottom: 28 },

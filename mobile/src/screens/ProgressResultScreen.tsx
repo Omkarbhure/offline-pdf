@@ -263,16 +263,18 @@ export function ProgressResultScreen({ route, navigation }: Props) {
 
       completeJob(result);
 
-      const historyItem: HistoryItem = {
-        id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        operationType: result.operationType,
-        inputNames,
-        outputPath: result.outputPath,
-        outputSizeBytes: result.outputSizeBytes,
-        createdAt: Date.now(),
-      };
-      await addHistoryItem(historyItem);
-      prependHistoryItem(historyItem);
+      if (!useAppStore.getState().dontSaveHistory) {
+        const historyItem: HistoryItem = {
+          id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          operationType: result.operationType,
+          inputNames,
+          outputPath: result.outputPath,
+          outputSizeBytes: result.outputSizeBytes,
+          createdAt: Date.now(),
+        };
+        await addHistoryItem(historyItem);
+        prependHistoryItem(historyItem);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Conversion failed.';
       if (timedOutRef.current) {

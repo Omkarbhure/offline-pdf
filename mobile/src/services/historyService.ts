@@ -19,6 +19,15 @@ const CREATE_HISTORY_TABLE_SQL = `
   );
 `;
 
+const CREATE_PREFS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS app_preferences (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+`;
+
+const SAVE_HISTORY_PREF_KEY = 'save_history_enabled';
+
 const CREATE_HISTORY_INDEX_SQL = `
   CREATE INDEX IF NOT EXISTS idx_history_created_at
   ON history_items (created_at DESC);
@@ -72,6 +81,7 @@ export async function getHistoryDatabase(): Promise<SQLiteDatabase> {
 
   await db.executeSql(CREATE_HISTORY_TABLE_SQL);
   await db.executeSql(CREATE_HISTORY_INDEX_SQL);
+  await db.executeSql(CREATE_PREFS_TABLE_SQL);
   dbInstance = db;
   return db;
 }
@@ -124,6 +134,27 @@ export async function deleteHistoryItem(id: string): Promise<void> {
 export async function clearAllHistory(): Promise<void> {
   const db = await getHistoryDatabase();
   await db.executeSql('DELETE FROM history_items;');
+}
+
+export async function getHistorySavingEnabled(): Promise<boolean> {
+  const db = await getHistoryDatabase();
+  const [result] = await db.executeSql(
+    'SELECT value FROM app_preferences WHERE key = ?;',
+    [SAVE_HISTORY_PREF_KEY],
+  );
+  if (result.rows.length === 0) {
+    return true;
+  }
+  const row = result.rows.item(0) as { value?: string };
+  return row.value !== 'false';
+}
+
+export async function setHistorySavingEnabled(enabled: boolean): Promise<void> {
+  const db = await getHistoryDatabase();
+  await db.executeSql(
+    'INSERT OR REPLACE INTO app_preferences (key, value) VALUES (?, ?);',
+    [SAVE_HISTORY_PREF_KEY, enabled ? 'true' : 'false'],
+  );
 }
 
 export async function closeHistoryDb(): Promise<void> {

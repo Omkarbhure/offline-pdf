@@ -68,8 +68,11 @@ interface AppState {
   setHistory: (items: HistoryItem[]) => void;
   prependHistoryItem: (item: HistoryItem) => void;
   removeHistoryItemById: (id: string) => void;
+  clearHistory: () => void;
   setHistoryLoading: (loading: boolean) => void;
 
+  dontSaveHistory: boolean;
+  setDontSaveHistory: (dontSave: boolean) => void;
   setThemePreference: (theme: ThemePreference) => void;
   setDefaultOutputDir: (dirPath: string) => void;
   setCacheSizeBytes: (bytes: number) => void;
@@ -86,6 +89,7 @@ export const useAppStore = create<AppState>((set) => ({
 
   history: [],
   historyLoading: false,
+  dontSaveHistory: false,
 
   themePreference: 'light',
   defaultOutputDir: '',
@@ -220,8 +224,11 @@ export const useAppStore = create<AppState>((set) => ({
       history: state.history.filter((item) => item.id !== id),
     })),
 
+  clearHistory: () => set({ history: [] }),
+
   setHistoryLoading: (loading) => set({ historyLoading: loading }),
 
+  setDontSaveHistory: (dontSaveHistory) => set({ dontSaveHistory }),
   setThemePreference: (themePreference) => set({ themePreference }),
   setDefaultOutputDir: (defaultOutputDir) => set({ defaultOutputDir }),
   setCacheSizeBytes: (cacheSizeBytes) => set({ cacheSizeBytes }),
