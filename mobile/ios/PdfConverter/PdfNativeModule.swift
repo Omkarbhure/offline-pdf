@@ -5,6 +5,11 @@ import React
 
 @objc(PdfNativeModule)
 final class PdfNativeModule: RCTEventEmitter {
+  private let maxPdfPages = 500
+  private let maxEdgePx: CGFloat = 1800.0
+  private let maxCanvasPixels: CGFloat = 3_240_000.0
+  private let operationTimeoutSec: TimeInterval = 180.0
+
   private let workerQueue = DispatchQueue(label: "com.pdfconverter.ios.worker", qos: .userInitiated)
   private let lock = NSLock()
   private var isCancelledFlag = false
@@ -123,6 +128,10 @@ final class PdfNativeModule: RCTEventEmitter {
         reject("CORRUPTED_PDF", "Corrupted PDF file.", nil)
         return
       }
+      guard pageCount <= self.maxPdfPages else {
+        reject("LIMIT_EXCEEDED", "PDF has \(pageCount) pages, exceeding the \(self.maxPdfPages)-page safety limit.", nil)
+        return
+      }
 
       do {
         let outputsDir = try self.ensureOutputsDirectory()
@@ -130,6 +139,7 @@ final class PdfNativeModule: RCTEventEmitter {
         let jpegQuality = CGFloat(min(max(quality.doubleValue, 10.0), 100.0) / 100.0)
         var outputPaths: [String] = []
         let timestamp = Int(Date().timeIntervalSince1970 * 1000)
+        let deadline = Date().addingTimeInterval(self.operationTimeoutSec)
 
         for pageIndex in 0..<pageCount {
           if self.isCancelled() {
@@ -139,6 +149,13 @@ final class PdfNativeModule: RCTEventEmitter {
             reject("CANCELLED", "Operation cancelled.", nil)
             return
           }
+          if Date() > deadline {
+            for createdPath in outputPaths {
+              try? FileManager.default.removeItem(atPath: createdPath)
+            }
+            reject("TIMEOUT", "Operation timed out while rendering PDF pages.", nil)
+            return
+          }
 
           var renderedFilePath: String?
           var renderError: Error?
@@ -146,12 +163,16 @@ final class PdfNativeModule: RCTEventEmitter {
           autoreleasepool {
             guard let page = document.page(at: pageIndex) else { return }
             let mediaBounds = page.bounds(for: .mediaBox)
-            let maxDimension: CGFloat = 1800.0
-            let scale = min(maxDimension / max(mediaBounds.width, mediaBounds.height, 1.0), 2.0)
-            let targetSize = CGSize(
-              width: max(1, floor(mediaBounds.width * scale)),
-              height: max(1, floor(mediaBounds.height * scale))
-            )
+            let scale = min(self.maxEdgePx / max(mediaBounds.width, mediaBounds.height, 1.0), 2.0)
+            var targetWidth = max(1.0, floor(mediaBounds.width * scale))
+            var targetHeight = max(1.0, floor(mediaBounds.height * scale))
+            let area = targetWidth * targetHeight
+            if area > self.maxCanvasPixels {
+              let shrink = sqrt(self.maxCanvasPixels / area)
+              targetWidth = max(1.0, floor(targetWidth * shrink))
+              targetHeight = max(1.0, floor(targetHeight * shrink))
+            }
+            let targetSize = CGSize(width: targetWidth, height: targetHeight)
 
             let image = page.thumbnail(of: targetSize, for: .mediaBox)
             let fileData: Data? = normalizedFormat == "jpg"
@@ -240,6 +261,10 @@ final class PdfNativeModule: RCTEventEmitter {
         reject("CORRUPTED_PDF", "Corrupted PDF file.", nil)
         return
       }
+      guard pageCount <= self.maxPdfPages else {
+        reject("LIMIT_EXCEEDED", "PDF has \(pageCount) pages, exceeding the \(self.maxPdfPages)-page safety limit.", nil)
+        return
+      }
 
       let originalAttrs = try? FileManager.default.attributesOfItem(atPath: sourceURL.path)
       let originalSizeBytes = (originalAttrs?[.size] as? NSNumber)?.intValue ?? 0
@@ -262,12 +287,18 @@ final class PdfNativeModule: RCTEventEmitter {
         let outURL = outputsDir.appendingPathComponent("compressed_\(Int(Date().timeIntervalSince1970 * 1000)).pdf")
         let defaultBounds = document.page(at: 0)?.bounds(for: .mediaBox) ?? CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
         let renderer = UIGraphicsPDFRenderer(bounds: defaultBounds)
+        let deadline = Date().addingTimeInterval(self.operationTimeoutSec)
 
         var wasCancelled = false
+        var wasTimedOut = false
         try renderer.writePDF(to: outURL) { context in
           for pageIndex in 0..<pageCount {
             if self.isCancelled() {
               wasCancelled = true
+              return
+            }
+            if Date() > deadline {
+              wasTimedOut = true
               return
             }
 
@@ -276,10 +307,16 @@ final class PdfNativeModule: RCTEventEmitter {
               let pageBounds = page.bounds(for: .mediaBox)
               context.beginPage(withBounds: pageBounds, pageInfo: [:])
 
-              let targetSize = CGSize(
-                width: max(1, floor(pageBounds.width * scaleFactor)),
-                height: max(1, floor(pageBounds.height * scaleFactor))
-              )
+              let cappedScale = min(scaleFactor, self.maxEdgePx / max(pageBounds.width, pageBounds.height, 1.0))
+              var targetWidth = max(1.0, floor(pageBounds.width * cappedScale))
+              var targetHeight = max(1.0, floor(pageBounds.height * cappedScale))
+              let area = targetWidth * targetHeight
+              if area > self.maxCanvasPixels {
+                let shrink = sqrt(self.maxCanvasPixels / area)
+                targetWidth = max(1.0, floor(targetWidth * shrink))
+                targetHeight = max(1.0, floor(targetHeight * shrink))
+              }
+              let targetSize = CGSize(width: targetWidth, height: targetHeight)
               let thumbnail = page.thumbnail(of: targetSize, for: .mediaBox)
 
               if let jpegData = thumbnail.jpegData(compressionQuality: jpegQuality),
@@ -304,6 +341,11 @@ final class PdfNativeModule: RCTEventEmitter {
         if wasCancelled {
           try? FileManager.default.removeItem(at: outURL)
           reject("CANCELLED", "Operation cancelled.", nil)
+          return
+        }
+        if wasTimedOut {
+          try? FileManager.default.removeItem(at: outURL)
+          reject("TIMEOUT", "Operation timed out while compressing PDF.", nil)
           return
         }
 

@@ -19,8 +19,15 @@ export type PdfErrorCode =
   | 'CORRUPTED_PDF'
   | 'INVALID_RANGE'
   | 'EMPTY_INPUT'
+  | 'LIMIT_EXCEEDED'
+  | 'TIMEOUT'
   | 'CANCELLED'
   | 'IO_ERROR';
+
+export const MAX_PDF_PAGES = 500;
+export const MAX_IMAGE_INPUTS = 100;
+export const MAX_IMAGE_PIXELS = 40_000_000;
+export const DEFAULT_OPERATION_TIMEOUT_MS = 120_000;
 
 export class PdfServiceError extends Error {
   public readonly code: PdfErrorCode;
@@ -45,9 +52,20 @@ export interface PdfSplitOutput {
   pageCount: number;
 }
 
-function assertNotAborted(signal?: AbortSignal): void {
+function createDeadline(timeoutMs = DEFAULT_OPERATION_TIMEOUT_MS): number {
+  const safeTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_OPERATION_TIMEOUT_MS;
+  return Date.now() + safeTimeout;
+}
+
+function assertNotAborted(signal?: AbortSignal, deadlineMs?: number): void {
   if (signal?.aborted) {
     throw new PdfServiceError('CANCELLED', 'Operation cancelled.');
+  }
+  if (deadlineMs !== undefined && Date.now() > deadlineMs) {
+    throw new PdfServiceError(
+      'TIMEOUT',
+      'Operation timed out. Try processing fewer pages or a smaller file.',
+    );
   }
 }
 
@@ -91,8 +109,9 @@ async function writePdfAtomically(
   outputFilename: string,
   tempPathsToClean: string[],
   signal?: AbortSignal,
+  deadlineMs?: number,
 ): Promise<{ outputPath: string; outputSizeBytes: number }> {
-  assertNotAborted(signal);
+  assertNotAborted(signal, deadlineMs);
   await ensureDirExists(TEMP_JOBS_DIR);
   await ensureDirExists(APP_OUTPUTS_DIR);
 
@@ -101,11 +120,11 @@ async function writePdfAtomically(
   tempPathsToClean.push(tempPath);
 
   const savedBytes = await doc.save();
-  assertNotAborted(signal);
+  assertNotAborted(signal, deadlineMs);
 
   const base64Output = uint8ArrayToBase64(savedBytes);
   await RNFS.writeFile(tempPath, base64Output, 'base64');
-  assertNotAborted(signal);
+  assertNotAborted(signal, deadlineMs);
 
   if (await RNFS.exists(finalPath)) {
     await RNFS.unlink(finalPath);
@@ -212,11 +231,19 @@ export async function imagesToPdf(
   pageSize: PdfPageSize,
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
+  timeoutMs = DEFAULT_OPERATION_TIMEOUT_MS,
 ): Promise<PdfOperationOutput> {
   if (imageUris.length === 0) {
     throw new PdfServiceError('EMPTY_INPUT', 'Select at least one JPG or PNG image.');
   }
+  if (imageUris.length > MAX_IMAGE_INPUTS) {
+    throw new PdfServiceError(
+      'LIMIT_EXCEEDED',
+      `Too many images selected (${imageUris.length}). Maximum allowed is ${MAX_IMAGE_INPUTS}.`,
+    );
+  }
 
+  const deadlineMs = createDeadline(timeoutMs);
   const tempPathsToClean: string[] = [];
 
   try {
@@ -225,16 +252,35 @@ export async function imagesToPdf(
     onProgress?.(0, 0, total);
 
     for (let i = 0; i < total; i += 1) {
-      assertNotAborted(signal);
+      assertNotAborted(signal, deadlineMs);
       const imagePath = normalizeFsPath(imageUris[i]);
       const base64Image = await RNFS.readFile(imagePath, 'base64');
       const imageBytes = base64ToUint8Array(base64Image);
       const format = detectImageFormat(imageBytes, imagePath);
 
-      const embeddedImage =
-        format === 'png'
-          ? await pdfDoc.embedPng(imageBytes)
-          : await pdfDoc.embedJpg(imageBytes);
+      let embeddedImage: Awaited<ReturnType<PDFDocument['embedPng']>>;
+      try {
+        embeddedImage =
+          format === 'png'
+            ? await pdfDoc.embedPng(imageBytes)
+            : await pdfDoc.embedJpg(imageBytes);
+      } catch {
+        throw new PdfServiceError(
+          'CORRUPTED_PDF',
+          'Corrupted or unsupported image file.',
+        );
+      }
+
+      if (
+        embeddedImage.width <= 0 ||
+        embeddedImage.height <= 0 ||
+        embeddedImage.width * embeddedImage.height > MAX_IMAGE_PIXELS
+      ) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          'Image dimensions exceed safe device memory limits.',
+        );
+      }
 
       const [pageWidth, pageHeight] = resolvePageDimensions(
         pageSize,
@@ -275,7 +321,7 @@ export async function imagesToPdf(
     }
 
     const filename = createUniqueFilename('images_to_pdf', 'pdf');
-    const saved = await writePdfAtomically(pdfDoc, filename, tempPathsToClean, signal);
+    const saved = await writePdfAtomically(pdfDoc, filename, tempPathsToClean, signal, deadlineMs);
     onProgress?.(100, total, total);
 
     return {
@@ -296,11 +342,13 @@ export async function mergePdfs(
   pdfUris: string[],
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
+  timeoutMs = DEFAULT_OPERATION_TIMEOUT_MS,
 ): Promise<PdfOperationOutput> {
   if (pdfUris.length < 2) {
     throw new PdfServiceError('EMPTY_INPUT', 'Select at least two PDF files to merge.');
   }
 
+  const deadlineMs = createDeadline(timeoutMs);
   const tempPathsToClean: string[] = [];
 
   try {
@@ -310,14 +358,20 @@ export async function mergePdfs(
     onProgress?.(0, 0, totalDocs);
 
     for (let docIdx = 0; docIdx < totalDocs; docIdx += 1) {
-      assertNotAborted(signal);
+      assertNotAborted(signal, deadlineMs);
 
       // Load one PDF per iteration so previous source buffers become eligible for GC
       const sourceDoc = await loadPdfFromPath(pdfUris[docIdx]);
       const sourcePageCount = sourceDoc.getPageCount();
+      if (totalCopiedPages + sourcePageCount > MAX_PDF_PAGES) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          `Merged PDF exceeds the ${MAX_PDF_PAGES}-page safety limit.`,
+        );
+      }
 
       for (let pageIdx = 0; pageIdx < sourcePageCount; pageIdx += 1) {
-        assertNotAborted(signal);
+        assertNotAborted(signal, deadlineMs);
         const [copiedPage] = await mergedDoc.copyPages(sourceDoc, [pageIdx]);
         mergedDoc.addPage(copiedPage);
         totalCopiedPages += 1;
@@ -328,7 +382,7 @@ export async function mergePdfs(
     }
 
     const filename = createUniqueFilename('merged', 'pdf');
-    const saved = await writePdfAtomically(mergedDoc, filename, tempPathsToClean, signal);
+    const saved = await writePdfAtomically(mergedDoc, filename, tempPathsToClean, signal, deadlineMs);
     onProgress?.(100, totalDocs, totalDocs);
 
     return {
@@ -351,20 +405,28 @@ export async function splitPdf(
   rangeString: string,
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
+  timeoutMs = DEFAULT_OPERATION_TIMEOUT_MS,
 ): Promise<PdfSplitOutput> {
   if (!pdfUri) {
     throw new PdfServiceError('EMPTY_INPUT', 'Select a PDF file to split.');
   }
 
+  const deadlineMs = createDeadline(timeoutMs);
   const tempPathsToClean: string[] = [];
 
   try {
-    assertNotAborted(signal);
+    assertNotAborted(signal, deadlineMs);
     const sourceDoc = await loadPdfFromPath(pdfUri);
     const totalPages = sourceDoc.getPageCount();
 
     if (totalPages === 0) {
       throw new PdfServiceError('CORRUPTED_PDF', 'Corrupted PDF file.');
+    }
+    if (totalPages > MAX_PDF_PAGES) {
+      throw new PdfServiceError(
+        'LIMIT_EXCEEDED',
+        `PDF has ${totalPages} pages, exceeding the ${MAX_PDF_PAGES}-page safety limit.`,
+      );
     }
 
     if (mode === 'RANGE') {
@@ -372,14 +434,14 @@ export async function splitPdf(
       const outputDoc = await PDFDocument.create();
 
       for (let i = 0; i < targetIndices.length; i += 1) {
-        assertNotAborted(signal);
+        assertNotAborted(signal, deadlineMs);
         const [copiedPage] = await outputDoc.copyPages(sourceDoc, [targetIndices[i]]);
         outputDoc.addPage(copiedPage);
         onProgress?.(Math.round(((i + 1) / targetIndices.length) * 90), i + 1, targetIndices.length);
       }
 
       const filename = createUniqueFilename('split_range', 'pdf');
-      const saved = await writePdfAtomically(outputDoc, filename, tempPathsToClean, signal);
+      const saved = await writePdfAtomically(outputDoc, filename, tempPathsToClean, signal, deadlineMs);
       onProgress?.(100, targetIndices.length, targetIndices.length);
 
       return {
@@ -396,14 +458,14 @@ export async function splitPdf(
 
     try {
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-        assertNotAborted(signal);
+        assertNotAborted(signal, deadlineMs);
         const singleDoc = await PDFDocument.create();
         const [copiedPage] = await singleDoc.copyPages(sourceDoc, [pageIdx]);
         singleDoc.addPage(copiedPage);
 
         const pageNumber = pageIdx + 1;
         const filename = createUniqueFilename(`split_page_${pageNumber}`, 'pdf');
-        const saved = await writePdfAtomically(singleDoc, filename, tempPathsToClean, signal);
+        const saved = await writePdfAtomically(singleDoc, filename, tempPathsToClean, signal, deadlineMs);
 
         outputPaths.push(saved.outputPath);
         totalBytes += saved.outputSizeBytes;
@@ -467,16 +529,18 @@ export async function textToPdf(
   pageSize: PdfPageSize,
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
+  timeoutMs = DEFAULT_OPERATION_TIMEOUT_MS,
 ): Promise<PdfOperationOutput> {
   const normalizedText = text.replace(/\r\n/g, '\n');
   if (!normalizedText.trim()) {
     throw new PdfServiceError('EMPTY_INPUT', 'Enter or select plain text to convert.');
   }
 
+  const deadlineMs = createDeadline(timeoutMs);
   const tempPathsToClean: string[] = [];
 
   try {
-    assertNotAborted(signal);
+    assertNotAborted(signal, deadlineMs);
     const pdfDoc = await PDFDocument.create();
     const bodyFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const titleFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -511,8 +575,14 @@ export async function textToPdf(
 
     const totalLines = Math.max(1, allLines.length);
     for (let i = 0; i < allLines.length; i += 1) {
-      assertNotAborted(signal);
+      assertNotAborted(signal, deadlineMs);
       if (cursorY < margin + lineHeight) {
+        if (pdfDoc.getPageCount() >= MAX_PDF_PAGES) {
+          throw new PdfServiceError(
+            'LIMIT_EXCEEDED',
+            `Text exceeds the ${MAX_PDF_PAGES}-page safety limit.`,
+          );
+        }
         currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
         cursorY = pageHeight - margin;
       }
@@ -535,7 +605,7 @@ export async function textToPdf(
     }
 
     const filename = createUniqueFilename('text_to_pdf', 'pdf');
-    const saved = await writePdfAtomically(pdfDoc, filename, tempPathsToClean, signal);
+    const saved = await writePdfAtomically(pdfDoc, filename, tempPathsToClean, signal, deadlineMs);
     const pageCount = pdfDoc.getPageCount();
     onProgress?.(100, pageCount, pageCount);
 

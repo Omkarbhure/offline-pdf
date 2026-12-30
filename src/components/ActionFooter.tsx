@@ -1,4 +1,4 @@
-import { ArrowRight, Download, Loader2, RotateCcw, Share2 } from 'lucide-react';
+import { ArrowRight, Download, Loader2, RotateCcw, Share2, X } from 'lucide-react';
 import { ConversionState, ConvertedOutput, OutputFormatId } from '../types/converter';
 import { formatFileSize } from '../utils/fileHelpers';
 
@@ -8,6 +8,7 @@ interface ActionFooterProps {
   sourceSizeBytes: number;
   convertedOutput: ConvertedOutput | null;
   onConvert: () => void;
+  onCancel?: () => void;
   onDownload: () => void;
   onShare: () => void;
   onReset: () => void;
@@ -25,6 +26,7 @@ export function ActionFooter({
   sourceSizeBytes,
   convertedOutput,
   onConvert,
+  onCancel,
   onDownload,
   onShare,
   onReset,
@@ -116,6 +118,17 @@ export function ActionFooter({
             </>
           )}
         </button>
+
+        {isConverting && onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="mt-2.5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC] active:scale-[0.98] dark:border-[#2D3748] dark:bg-[#0F172A] dark:text-[#F8FAFC] dark:hover:bg-[#1E293B]"
+          >
+            <X className="h-4 w-4 text-[#64748B] dark:text-[#94A3B8]" aria-hidden="true" />
+            <span>Cancel</span>
+          </button>
+        )}
 
         {isDone && (
           <button

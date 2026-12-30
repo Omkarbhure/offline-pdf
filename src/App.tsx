@@ -39,6 +39,7 @@ export default function App() {
     reorderFile,
     reset,
     startConversion,
+    cancelConversion,
     downloadOutput,
     triggerDownload,
     removeSessionItem,
@@ -163,6 +164,7 @@ export default function App() {
                       sourceSizeBytes={selectedFiles.reduce((sum, f) => sum + f.sizeBytes, 0)}
                       convertedOutput={convertedOutput}
                       onConvert={startConversion}
+                      onCancel={cancelConversion}
                       onDownload={downloadOutput}
                       onShare={shareOutput}
                       onReset={reset}

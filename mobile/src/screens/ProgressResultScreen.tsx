@@ -94,11 +94,19 @@ export function ProgressResultScreen({ route, navigation }: Props) {
 
   const [savedDownloadsPath, setSavedDownloadsPath] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const timedOutRef = useRef(false);
   const startedRef = useRef(false);
 
   const runConversion = async () => {
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    timedOutRef.current = false;
+
+    const timeoutTimer = setTimeout(() => {
+      timedOutRef.current = true;
+      controller.abort();
+      cancelCurrentJob().catch(() => false);
+    }, 180_000);
 
     const jobId = `job_${Date.now()}`;
     const totalInputBytes = selectedFiles.reduce((sum, f) => sum + f.sizeBytes, 0);
@@ -267,12 +275,15 @@ export function ProgressResultScreen({ route, navigation }: Props) {
       prependHistoryItem(historyItem);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Conversion failed.';
-      if (controller.signal.aborted || message === 'Operation cancelled.') {
+      if (timedOutRef.current) {
+        failJob('Operation timed out. Try processing fewer pages or a smaller file.');
+      } else if (controller.signal.aborted || message === 'Operation cancelled.') {
         cancelJobDone();
       } else {
         failJob(message);
       }
     } finally {
+      clearTimeout(timeoutTimer);
       progressSub.remove();
       abortControllerRef.current = null;
       // Purge temporary picked copies after every operation (NFR 4.3)

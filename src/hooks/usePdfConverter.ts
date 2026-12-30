@@ -29,6 +29,7 @@ export function usePdfConverter() {
 
   const toastTimerRef = useRef<number | null>(null);
   const activeJobIdRef = useRef<number>(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const sessionUrlsRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((message: string, variant: ToastMessage['variant'] = 'info') => {
@@ -53,6 +54,7 @@ export function usePdfConverter() {
   useEffect(() => {
     return () => {
       activeJobIdRef.current += 1;
+      abortControllerRef.current?.abort();
       sessionUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
       sessionUrlsRef.current.clear();
       if (toastTimerRef.current !== null) {
@@ -196,11 +198,25 @@ export function usePdfConverter() {
     setState('idle');
   }, [state]);
 
+  const cancelConversion = useCallback(() => {
+    if (state !== 'converting') return;
+    activeJobIdRef.current += 1;
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setProgress(0);
+    setErrorMessage(null);
+    setState('selected');
+    showToast('Conversion cancelled.', 'info');
+  }, [showToast, state]);
+
   const startConversion = useCallback(() => {
     if (selectedFiles.length === 0 || state !== 'selected') return;
 
     const jobId = activeJobIdRef.current + 1;
     activeJobIdRef.current = jobId;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     setErrorMessage(null);
     setProgress(5);
@@ -217,6 +233,7 @@ export function usePdfConverter() {
             }
           },
           compressionSettings,
+          controller.signal,
         ),
       )
       .then((output) => {
@@ -224,6 +241,7 @@ export function usePdfConverter() {
           URL.revokeObjectURL(output.downloadUrl);
           return;
         }
+        abortControllerRef.current = null;
         sessionUrlsRef.current.add(output.downloadUrl);
         setConvertedOutput(output);
         setSessionHistory((prev) => [output, ...prev].slice(0, 6));
@@ -232,6 +250,7 @@ export function usePdfConverter() {
       })
       .catch((error) => {
         if (activeJobIdRef.current !== jobId) return;
+        abortControllerRef.current = null;
         const message =
           error instanceof Error
             ? error.message
@@ -336,6 +355,7 @@ export function usePdfConverter() {
     reorderFile,
     reset,
     startConversion,
+    cancelConversion,
     downloadOutput,
     triggerDownload,
     removeSessionItem,

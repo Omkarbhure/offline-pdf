@@ -108,4 +108,33 @@ describe('pdfService unit tests', () => {
     });
     expect(await RNFS.exists(badPath)).toBe(true);
   });
+
+  it('rejects oversized PDFs exceeding MAX_PDF_PAGES', async () => {
+    const oversizedPath = `${TEST_DIR}/oversized_505.pdf`;
+    await createSamplePdf(oversizedPath, 505);
+
+    await expect(splitPdf(oversizedPath, 'RANGE', '1-2')).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    });
+  });
+
+  it('rejects when operation exceeds timeoutMs deadline', async () => {
+    const img1 = `${TEST_DIR}/timeout.png`;
+    await RNFS.writeFile(img1, SAMPLE_PNG_BASE64, 'base64');
+
+    // Use a negative/expired deadline window so timeout triggers deterministically
+    const src = `${TEST_DIR}/timeout_src.pdf`;
+    await createSamplePdf(src, 3);
+    const start = Date.now();
+    await expect(
+      mergePdfs([src, src], () => {
+        // Ensure elapsed time advances past 1ms timeout
+        while (Date.now() === start) {
+          // spin 1ms
+        }
+      }, undefined, 1),
+    ).rejects.toMatchObject({
+      code: 'TIMEOUT',
+    });
+  });
 });

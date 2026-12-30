@@ -21,10 +21,19 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
 
 class PdfCompressorModule(
     private val reactContext: ReactApplicationContext
 ) : ReactContextBaseJavaModule(reactContext) {
+
+    companion object {
+        private const val MAX_PDF_PAGES = 500
+        private const val MAX_COMPRESS_EDGE_PX = 1800f
+        private const val MAX_CANVAS_PIXELS = 3_240_000L
+        private const val OPERATION_TIMEOUT_MS = 180_000L
+    }
 
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -90,6 +99,13 @@ class PdfCompressorModule(
                     promise.reject("CORRUPTED_PDF", "Corrupted PDF file.")
                     return@execute
                 }
+                if (pageCount > MAX_PDF_PAGES) {
+                    promise.reject(
+                        "LIMIT_EXCEEDED",
+                        "PDF has $pageCount pages, exceeding the $MAX_PDF_PAGES-page safety limit."
+                    )
+                    return@execute
+                }
 
                 val (jpegQuality, scaleFactor) = when (qualityLevel.lowercase()) {
                     "high" -> 35 to 0.60f
@@ -104,11 +120,17 @@ class PdfCompressorModule(
                 outFile = destFile
                 val destPdf = PdfDocument()
                 outputPdf = destPdf
+                val deadlineMs = System.currentTimeMillis() + OPERATION_TIMEOUT_MS
 
                 for (pageIndex in 0 until pageCount) {
                     if (isCancelled) {
                         destFile.delete()
                         promise.reject("CANCELLED", "Operation cancelled.")
+                        return@execute
+                    }
+                    if (System.currentTimeMillis() > deadlineMs) {
+                        destFile.delete()
+                        promise.reject("TIMEOUT", "Operation timed out while compressing PDF.")
                         return@execute
                     }
 
@@ -118,11 +140,21 @@ class PdfCompressorModule(
 
                     try {
                         srcPage = renderer.openPage(pageIndex)
+                        if (srcPage.width <= 0 || srcPage.height <= 0) {
+                            throw IllegalArgumentException("Invalid PDF page dimensions.")
+                        }
                         val pageWidth = max(1, srcPage.width)
                         val pageHeight = max(1, srcPage.height)
 
-                        val scaledW = max(1, floor(pageWidth * scaleFactor).toInt())
-                        val scaledH = max(1, floor(pageHeight * scaleFactor).toInt())
+                        val cappedScale = min(scaleFactor, MAX_COMPRESS_EDGE_PX / max(pageWidth, pageHeight).toFloat())
+                        var scaledW = max(1, floor(pageWidth * cappedScale).toInt())
+                        var scaledH = max(1, floor(pageHeight * cappedScale).toInt())
+                        val area = scaledW.toLong() * scaledH.toLong()
+                        if (area > MAX_CANVAS_PIXELS) {
+                            val shrink = sqrt(MAX_CANVAS_PIXELS.toDouble() / area.toDouble())
+                            scaledW = max(1, floor(scaledW * shrink).toInt())
+                            scaledH = max(1, floor(scaledH * shrink).toInt())
+                        }
 
                         val bmp = Bitmap.createBitmap(scaledW, scaledH, Bitmap.Config.ARGB_8888)
                         renderedBitmap = bmp

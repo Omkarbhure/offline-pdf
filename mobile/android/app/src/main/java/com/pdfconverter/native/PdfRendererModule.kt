@@ -18,10 +18,18 @@ import java.util.concurrent.Executors
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class PdfRendererModule(
     private val reactContext: ReactApplicationContext
 ) : ReactContextBaseJavaModule(reactContext) {
+
+    companion object {
+        private const val MAX_PDF_PAGES = 500
+        private const val MAX_RENDER_EDGE_PX = 1800f
+        private const val MAX_CANVAS_PIXELS = 3_240_000L
+        private const val OPERATION_TIMEOUT_MS = 180_000L
+    }
 
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -84,6 +92,13 @@ class PdfRendererModule(
                     promise.reject("CORRUPTED_PDF", "Corrupted PDF file.")
                     return@execute
                 }
+                if (pageCount > MAX_PDF_PAGES) {
+                    promise.reject(
+                        "LIMIT_EXCEEDED",
+                        "PDF has $pageCount pages, exceeding the $MAX_PDF_PAGES-page safety limit."
+                    )
+                    return@execute
+                }
 
                 val outputsDir = File(reactContext.filesDir, "outputs").apply {
                     if (!exists()) mkdirs()
@@ -94,6 +109,7 @@ class PdfRendererModule(
                     if (normalizedFormat == "jpg") Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
                 val clampedQuality = quality.coerceIn(10, 100)
                 val timestamp = System.currentTimeMillis()
+                val deadlineMs = System.currentTimeMillis() + OPERATION_TIMEOUT_MS
 
                 for (pageIndex in 0 until pageCount) {
                     if (isCancelled) {
@@ -101,15 +117,28 @@ class PdfRendererModule(
                         promise.reject("CANCELLED", "Operation cancelled.")
                         return@execute
                     }
+                    if (System.currentTimeMillis() > deadlineMs) {
+                        outputPaths.forEach { File(it).delete() }
+                        promise.reject("TIMEOUT", "Operation timed out while rendering PDF pages.")
+                        return@execute
+                    }
 
                     var page: PdfRenderer.Page? = null
                     var bitmap: Bitmap? = null
                     try {
                         page = renderer.openPage(pageIndex)
-                        val maxEdge = 1800f
-                        val scale = min(maxEdge / max(page.width, page.height).toFloat(), 2.0f)
-                        val width = max(1, floor(page.width * scale).toInt())
-                        val height = max(1, floor(page.height * scale).toInt())
+                        if (page.width <= 0 || page.height <= 0) {
+                            throw IllegalArgumentException("Invalid PDF page dimensions.")
+                        }
+                        val baseScale = min(MAX_RENDER_EDGE_PX / max(page.width, page.height).toFloat(), 2.0f)
+                        var width = max(1, floor(page.width * baseScale).toInt())
+                        var height = max(1, floor(page.height * baseScale).toInt())
+                        val area = width.toLong() * height.toLong()
+                        if (area > MAX_CANVAS_PIXELS) {
+                            val shrink = sqrt(MAX_CANVAS_PIXELS.toDouble() / area.toDouble())
+                            width = max(1, floor(width * shrink).toInt())
+                            height = max(1, floor(height * shrink).toInt())
+                        }
 
                         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                         bitmap = bmp

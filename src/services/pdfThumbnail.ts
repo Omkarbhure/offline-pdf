@@ -1,8 +1,15 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import {
+  MAX_WEB_CANVAS_EDGE,
+  MAX_WEB_CANVAS_PIXELS,
+  clampCanvasDimensions,
+} from '../utils/pdfBounds';
 import { resolveCompressionParams } from './webPdfConverter';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+const THUMBNAIL_TIMEOUT_MS = 20_000;
 
 export interface PdfThumbMeta {
   thumbnailUrl: string;
@@ -22,16 +29,29 @@ export async function generatePdfThumbnailAndMeta(file: File): Promise<PdfThumbM
   const bytes = new Uint8Array(await file.arrayBuffer());
   const loadingTask = pdfjsLib.getDocument({ data: bytes });
   const canvas = document.createElement('canvas');
+  const timeoutId = globalThis.setTimeout(() => {
+    void loadingTask.destroy().catch(() => {});
+  }, THUMBNAIL_TIMEOUT_MS);
 
   try {
     const pdfDoc = await loadingTask.promise;
     const page = await pdfDoc.getPage(1);
     const baseVp = page.getViewport({ scale: 1 });
-    const scale = 120 / Math.max(1, baseVp.width);
-    const viewport = page.getViewport({ scale });
+    const baseScale = 120 / Math.max(1, baseVp.width);
+    const rawVp = page.getViewport({ scale: baseScale });
+    const clamped = clampCanvasDimensions(
+      rawVp.width,
+      rawVp.height,
+      MAX_WEB_CANVAS_EDGE,
+      MAX_WEB_CANVAS_PIXELS,
+    );
+    const viewport =
+      clamped.scaleMultiplier < 1
+        ? page.getViewport({ scale: baseScale * clamped.scaleMultiplier })
+        : rawVp;
 
-    canvas.width = Math.max(1, Math.round(viewport.width));
-    canvas.height = Math.max(1, Math.round(viewport.height));
+    canvas.width = clamped.width;
+    canvas.height = clamped.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       return { thumbnailUrl: '', pageCount: pdfDoc.numPages };
@@ -50,6 +70,7 @@ export async function generatePdfThumbnailAndMeta(file: File): Promise<PdfThumbM
       pageCount: pdfDoc.numPages,
     };
   } finally {
+    globalThis.clearTimeout(timeoutId);
     canvas.width = 0;
     canvas.height = 0;
     await loadingTask.destroy().catch(() => {});
@@ -68,6 +89,9 @@ export async function renderCompressionPreviewPair(
   const loadingTask = pdfjsLib.getDocument({ data: bytes });
   const origCanvas = document.createElement('canvas');
   const compCanvas = document.createElement('canvas');
+  const timeoutId = globalThis.setTimeout(() => {
+    void loadingTask.destroy().catch(() => {});
+  }, THUMBNAIL_TIMEOUT_MS);
 
   try {
     const pdfDoc = await loadingTask.promise;
@@ -75,10 +99,20 @@ export async function renderCompressionPreviewPair(
     const baseVp = page.getViewport({ scale: 1 });
 
     // Original preview
-    const origScale = Math.min(1.5, 680 / Math.max(1, baseVp.width));
-    const origVp = page.getViewport({ scale: origScale });
-    origCanvas.width = Math.max(1, Math.round(origVp.width));
-    origCanvas.height = Math.max(1, Math.round(origVp.height));
+    const origBaseScale = Math.min(1.5, 680 / Math.max(1, baseVp.width));
+    const origRawVp = page.getViewport({ scale: origBaseScale });
+    const origClamped = clampCanvasDimensions(
+      origRawVp.width,
+      origRawVp.height,
+      MAX_WEB_CANVAS_EDGE,
+      MAX_WEB_CANVAS_PIXELS,
+    );
+    const origVp =
+      origClamped.scaleMultiplier < 1
+        ? page.getViewport({ scale: origBaseScale * origClamped.scaleMultiplier })
+        : origRawVp;
+    origCanvas.width = origClamped.width;
+    origCanvas.height = origClamped.height;
     const origCtx = origCanvas.getContext('2d');
     if (!origCtx) {
       throw new Error('Canvas unavailable');
@@ -90,9 +124,20 @@ export async function renderCompressionPreviewPair(
 
     // Compressed preview matching active compression settings
     const { renderScale, jpegQuality } = resolveCompressionParams(targetReductionPercent);
-    const compVp = page.getViewport({ scale: Math.min(renderScale, origScale) });
-    compCanvas.width = Math.max(1, Math.round(compVp.width));
-    compCanvas.height = Math.max(1, Math.round(compVp.height));
+    const compScale = Math.min(renderScale, origBaseScale);
+    const compRawVp = page.getViewport({ scale: compScale });
+    const compClamped = clampCanvasDimensions(
+      compRawVp.width,
+      compRawVp.height,
+      MAX_WEB_CANVAS_EDGE,
+      MAX_WEB_CANVAS_PIXELS,
+    );
+    const compVp =
+      compClamped.scaleMultiplier < 1
+        ? page.getViewport({ scale: compScale * compClamped.scaleMultiplier })
+        : compRawVp;
+    compCanvas.width = compClamped.width;
+    compCanvas.height = compClamped.height;
     const compCtx = compCanvas.getContext('2d');
     if (!compCtx) {
       throw new Error('Canvas unavailable');
@@ -107,6 +152,7 @@ export async function renderCompressionPreviewPair(
 
     return { originalDataUrl, compressedDataUrl };
   } finally {
+    globalThis.clearTimeout(timeoutId);
     origCanvas.width = 0;
     origCanvas.height = 0;
     compCanvas.width = 0;

@@ -26,9 +26,18 @@ function toFileUri(pathOrUri: string): string {
   return `file://${pathOrUri}`;
 }
 
-function assertNotAborted(signal?: AbortSignal): void {
+export const MAX_OCR_PAGES = 100;
+export const DEFAULT_OCR_TIMEOUT_MS = 120_000;
+
+function assertNotAborted(signal?: AbortSignal, deadlineMs?: number): void {
   if (signal?.aborted) {
     throw new PdfServiceError('CANCELLED', 'Operation cancelled.');
+  }
+  if (deadlineMs !== undefined && Date.now() > deadlineMs) {
+    throw new PdfServiceError(
+      'TIMEOUT',
+      'OCR timed out. Try scanning fewer pages at a time.',
+    );
   }
 }
 
@@ -43,15 +52,18 @@ export async function runOcrExtraction(
   outputFormat: OcrOutputFormat,
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
+  timeoutMs = DEFAULT_OCR_TIMEOUT_MS,
 ): Promise<OcrResult> {
   if (!inputUri) {
     throw new PdfServiceError('EMPTY_INPUT', 'Select an image or scanned PDF for OCR.');
   }
 
+  const deadlineMs =
+    Date.now() + (Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_OCR_TIMEOUT_MS);
   const tempPathsToClean: string[] = [];
 
   try {
-    assertNotAborted(signal);
+    assertNotAborted(signal, deadlineMs);
     await ensureDirExists(APP_OUTPUTS_DIR);
     await ensureDirExists(TEMP_JOBS_DIR);
 
@@ -77,7 +89,13 @@ export async function runOcrExtraction(
       pageImagePaths = [normalizeFsPath(inputUri)];
     }
 
-    assertNotAborted(signal);
+    assertNotAborted(signal, deadlineMs);
+    if (pageImagePaths.length > MAX_OCR_PAGES) {
+      throw new PdfServiceError(
+        'LIMIT_EXCEEDED',
+        `OCR is limited to ${MAX_OCR_PAGES} pages per run (received ${pageImagePaths.length}).`,
+      );
+    }
     const totalPages = Math.max(1, pageImagePaths.length);
     const pageTexts: string[] = [];
     const searchableDoc = outputFormat === 'searchable-pdf' ? await PDFDocument.create() : null;
@@ -90,6 +108,7 @@ export async function runOcrExtraction(
         await cancelCurrentJob().catch(() => false);
         throw new PdfServiceError('CANCELLED', 'Operation cancelled.');
       }
+      assertNotAborted(signal, deadlineMs);
 
       const imagePath = normalizeFsPath(pageImagePaths[i]);
       const recognition = await TextRecognition.recognize(
@@ -171,7 +190,7 @@ export async function runOcrExtraction(
       onProgress?.(percent, i + 1, totalPages);
     }
 
-    assertNotAborted(signal);
+    assertNotAborted(signal, deadlineMs);
     const combinedText = pageTexts.filter(Boolean).join('\n\n--- Page Break ---\n\n');
 
     if (outputFormat === 'txt') {
@@ -196,7 +215,7 @@ export async function runOcrExtraction(
     }
 
     const pdfBytes = await searchableDoc.save();
-    assertNotAborted(signal);
+    assertNotAborted(signal, deadlineMs);
 
     const filename = createUniqueFilename('ocr_searchable', 'pdf');
     const tempPath = `${TEMP_JOBS_DIR}/${createUniqueFilename('ocr_stage', 'pdf')}`;
