@@ -44,17 +44,22 @@ android {
             keyPassword 'android'
         }
         release {
-            def releaseKeystore = file('offlinepdf-release.keystore')
-            if (releaseKeystore.exists()) {
-                storeFile releaseKeystore
-                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: 'offlinepdf123'
-                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'offlinepdf'
-                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: 'offlinepdf123'
-            } else {
-                storeFile file('debug.keystore')
-                storePassword 'android'
-                keyAlias 'androiddebugkey'
-                keyPassword 'android'
+            def releaseStorePath = System.getenv('ANDROID_KEYSTORE_PATH') ?: (project.findProperty('android.injected.signing.store.file') as String)
+            def releaseStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: (project.findProperty('android.injected.signing.store.password') as String)
+            def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS') ?: (project.findProperty('android.injected.signing.key.alias') as String)
+            def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD') ?: (project.findProperty('android.injected.signing.key.password') as String)
+
+            if (releaseStorePath) {
+                storeFile file(releaseStorePath)
+            }
+            if (releaseStorePassword) {
+                storePassword releaseStorePassword
+            }
+            if (releaseKeyAlias) {
+                keyAlias releaseKeyAlias
+            }
+            if (releaseKeyPassword) {
+                keyPassword releaseKeyPassword
             }
             enableV1Signing true
             enableV2Signing true
@@ -70,6 +75,31 @@ android {
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def needsReleaseSigning = taskGraph.allTasks.any { task ->
+        task.project == project && (
+            task.name == 'assembleRelease' ||
+            task.name == 'bundleRelease' ||
+            task.name == 'packageRelease' ||
+            task.name == 'signReleaseBundle' ||
+            task.name == 'validateSigningRelease'
+        )
+    }
+    if (needsReleaseSigning) {
+        def releaseCfg = android.signingConfigs.release
+        if (releaseCfg.storeFile == null ||
+            !releaseCfg.storeFile.exists() ||
+            !releaseCfg.storePassword ||
+            !releaseCfg.keyAlias ||
+            !releaseCfg.keyPassword) {
+            throw new GradleException(
+                'Release signing credentials are missing. Set ANDROID_KEYSTORE_PATH (pointing to an existing keystore), ' +
+                'ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD (or pass android.injected.signing.* properties).'
+            )
         }
     }
 }
