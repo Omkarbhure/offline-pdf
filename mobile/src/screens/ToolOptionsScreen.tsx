@@ -342,27 +342,6 @@ export function ToolOptionsScreen({ route, navigation }: Props) {
             toolOptions.ocrOutputFormat,
             (ocrOutputFormat) => updateToolOptions({ ocrOutputFormat }),
           )}
-
-        {toolId === 'office-to-pdf' && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-              Offline Office Render Settings
-            </Text>
-            <View
-              style={[
-                styles.orderSummaryCard,
-                { backgroundColor: theme.surface, borderColor: theme.surfaceBorder },
-              ]}
-            >
-              <Text style={[styles.orderRowText, { color: theme.textPrimary }]}>
-                Format: A4 Paginated Print Layout (100% On-Device)
-              </Text>
-              <Text style={[styles.helperText, { color: theme.textSecondary }]}>
-                Parses .docx XML or .xlsx sheets locally and prints via headless native WebView.
-              </Text>
-            </View>
-          </View>
-        )}
       </ScrollView>
 
       {/* Sticky Thumb-Zone Footer */}

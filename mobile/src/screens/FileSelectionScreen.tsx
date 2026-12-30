@@ -45,10 +45,6 @@ export function FileSelectionScreen({ route, navigation }: Props) {
     if (!canProceed && !isTextTool) {
       return;
     }
-    if (toolId === 'annotate-pdf') {
-      navigation.navigate('AnnotatePdf');
-      return;
-    }
     navigation.navigate('ToolOptions', { toolId });
   };
 

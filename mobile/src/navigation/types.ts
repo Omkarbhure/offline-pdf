@@ -11,8 +11,6 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   FilePicker: { toolId: ToolId };
   ToolOptions: { toolId: ToolId };
-  AnnotatePdf: undefined;
-  BatchQueue: undefined;
   ProgressResult: { toolId: ToolId };
   PdfViewer: { filePath: string; title?: string };
 };

@@ -34,10 +34,6 @@ export function HomeScreen() {
 
   const handleSelectTool = (tool: ToolDefinition) => {
     setActiveTool(tool.id);
-    if (tool.id === 'batch-convert') {
-      navigation.navigate('BatchQueue');
-      return;
-    }
     navigation.navigate('FilePicker', { toolId: tool.id });
   };
 

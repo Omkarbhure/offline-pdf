@@ -26,13 +26,9 @@
 -keep class org.pgsqlite.** { *; }
 -keep class io.liteglue.** { *; }
 
-# 5. Document Picker, RNFS & WorkManager
+# 5. Document Picker & RNFS
 -keep class com.reactnativedocumentpicker.** { *; }
 -keep class com.rnfs.** { *; }
--keep class androidx.work.** { *; }
--keepclassmembers class * extends androidx.work.CoroutineWorker {
-    public <init>(android.content.Context, androidx.work.WorkerParameters);
-}
 
 # 6. Strip debug logging in Release builds
 -assumenosideeffects class android.util.Log {

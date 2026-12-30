@@ -19,30 +19,7 @@ RCT_EXTERN_METHOD(
 )
 
 RCT_EXTERN_METHOD(
-  printHtmlToPdf:(NSString *)htmlContent
-  outputFilename:(NSString *)outputFilename
-  resolver:(RCTPromiseResolveBlock)resolve
-  rejecter:(RCTPromiseRejectBlock)reject
-)
-
-RCT_EXTERN_METHOD(
   cancelCurrentJob:(RCTPromiseResolveBlock)resolve
-  rejecter:(RCTPromiseRejectBlock)reject
-)
-
-@end
-
-@interface RCT_EXTERN_MODULE(FolderWatcherManager, NSObject)
-
-RCT_EXTERN_METHOD(
-  scheduleBackgroundWatch:(NSString *)folderUri
-  intervalMinutes:(nonnull NSNumber *)intervalMinutes
-  resolver:(RCTPromiseResolveBlock)resolve
-  rejecter:(RCTPromiseRejectBlock)reject
-)
-
-RCT_EXTERN_METHOD(
-  cancelBackgroundWatch:(RCTPromiseResolveBlock)resolve
   rejecter:(RCTPromiseRejectBlock)reject
 )
 

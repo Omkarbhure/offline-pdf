@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import {
   ConversionResult,
-  FolderWatchPreset,
   HistoryItem,
   JobProgress,
   SelectedFile,
@@ -49,10 +48,6 @@ interface AppState {
   themePreference: ThemePreference;
   defaultOutputDir: string;
   cacheSizeBytes: number;
-  folderWatchEnabled: boolean;
-  watchedFolderUri: string;
-  watchedFolderName: string;
-  folderWatchPreset: FolderWatchPreset;
 
   // Actions
   setActiveTool: (toolId: ToolId) => void;
@@ -78,9 +73,6 @@ interface AppState {
   setThemePreference: (theme: ThemePreference) => void;
   setDefaultOutputDir: (dirPath: string) => void;
   setCacheSizeBytes: (bytes: number) => void;
-  setFolderWatchEnabled: (enabled: boolean) => void;
-  setWatchedFolder: (uri: string, name: string) => void;
-  setFolderWatchPreset: (preset: FolderWatchPreset) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -98,10 +90,6 @@ export const useAppStore = create<AppState>((set) => ({
   themePreference: 'light',
   defaultOutputDir: '',
   cacheSizeBytes: 0,
-  folderWatchEnabled: false,
-  watchedFolderUri: '',
-  watchedFolderName: '',
-  folderWatchPreset: 'COMPRESS_PDF',
 
   setActiveTool: (toolId) =>
     set({
@@ -237,8 +225,4 @@ export const useAppStore = create<AppState>((set) => ({
   setThemePreference: (themePreference) => set({ themePreference }),
   setDefaultOutputDir: (defaultOutputDir) => set({ defaultOutputDir }),
   setCacheSizeBytes: (cacheSizeBytes) => set({ cacheSizeBytes }),
-  setFolderWatchEnabled: (folderWatchEnabled) => set({ folderWatchEnabled }),
-  setWatchedFolder: (watchedFolderUri, watchedFolderName) =>
-    set({ watchedFolderUri, watchedFolderName }),
-  setFolderWatchPreset: (folderWatchPreset) => set({ folderWatchPreset }),
 }));

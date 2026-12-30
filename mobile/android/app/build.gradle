@@ -106,8 +106,6 @@ gradle.taskGraph.whenReady { taskGraph ->
 
 dependencies {
     implementation("com.facebook.react:react-android")
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
-    implementation("androidx.documentfile:documentfile:1.0.1")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

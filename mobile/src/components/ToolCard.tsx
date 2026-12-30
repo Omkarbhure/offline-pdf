@@ -2,13 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   FileImage,
-  FileSpreadsheet,
   FileType,
   Files,
   Images,
-  Layers,
   Minimize2,
-  PenTool,
   ScanText,
   Scissors,
 } from 'lucide-react-native';
@@ -37,12 +34,6 @@ function renderToolIcon(iconName: ToolDefinition['iconName'], color: string) {
       return <ScanText size={22} color={color} strokeWidth={2} />;
     case 'FileType':
       return <FileType size={22} color={color} strokeWidth={2} />;
-    case 'PenTool':
-      return <PenTool size={22} color={color} strokeWidth={2} />;
-    case 'Layers':
-      return <Layers size={22} color={color} strokeWidth={2} />;
-    case 'FileSpreadsheet':
-      return <FileSpreadsheet size={22} color={color} strokeWidth={2} />;
   }
 }
 

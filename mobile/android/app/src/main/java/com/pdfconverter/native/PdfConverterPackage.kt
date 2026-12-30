@@ -9,9 +9,7 @@ class PdfConverterPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
         return listOf(
             PdfRendererModule(reactContext),
-            PdfCompressorModule(reactContext),
-            OfficePrintModule(reactContext),
-            FolderWatcherModule(reactContext)
+            PdfCompressorModule(reactContext)
         )
     }
 

@@ -17,7 +17,7 @@ export const PRIVACY_POLICY_SECTIONS: PrivacySection[] = [
   },
   {
     heading: '2. 100% On-Device Processing',
-    body: 'All PDF conversions, merging, splitting, compression, Office (.docx/.xlsx) rendering, digital signatures, and bundled ML Kit OCR text extraction execute strictly locally on your device.',
+    body: 'All PDF conversions, merging, splitting, compression, and bundled ML Kit OCR text extraction execute strictly locally on your device.',
   },
   {
     heading: '3. No INTERNET Permission',

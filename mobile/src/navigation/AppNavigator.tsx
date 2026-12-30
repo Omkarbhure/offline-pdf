@@ -8,8 +8,6 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { History, Home, Settings } from 'lucide-react-native';
-import { AnnotatePdfScreen } from '../screens/AnnotatePdfScreen';
-import { BatchQueueScreen } from '../screens/BatchQueueScreen';
 import { FileSelectionScreen } from '../screens/FileSelectionScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -119,16 +117,6 @@ export function AppNavigator() {
           name="ToolOptions"
           component={ToolOptionsScreen}
           options={{ title: 'Tool Options' }}
-        />
-        <Stack.Screen
-          name="AnnotatePdf"
-          component={AnnotatePdfScreen}
-          options={{ title: 'Sign & Annotate' }}
-        />
-        <Stack.Screen
-          name="BatchQueue"
-          component={BatchQueueScreen}
-          options={{ title: 'Batch Convert' }}
         />
         <Stack.Screen
           name="ProgressResult"

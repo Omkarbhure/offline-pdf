@@ -27,10 +27,6 @@ export function formatOperationLabel(operationType: OperationType): string {
       return 'OCR Text Extract';
     case 'TEXT_TO_PDF':
       return 'Text to PDF';
-    case 'ANNOTATE_PDF':
-      return 'Sign & Annotate';
-    case 'OFFICE_TO_PDF':
-      return 'Office to PDF';
   }
 }
 

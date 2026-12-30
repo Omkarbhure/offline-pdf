@@ -32,7 +32,6 @@ import {
   subscribePdfProgress,
 } from '../services/native/nativePdfBridge';
 import { runOcrExtraction } from '../services/ocr/ocrService';
-import { convertOfficeFileToPdf } from '../services/office/officeToPdfService';
 import {
   PdfPageSize,
   imagesToPdf,
@@ -241,23 +240,6 @@ export function ProgressResultScreen({ route, navigation }: Props) {
             operationType: tool.operationType,
             mimeType: out.mimeType,
             extractedText: out.extractedText,
-          };
-          break;
-        }
-        case 'office-to-pdf': {
-          const target = selectedFiles[0];
-          const out = await convertOfficeFileToPdf(
-            target?.uri ?? '',
-            target?.name ?? 'document.docx',
-            onJsProgress,
-            controller.signal,
-          );
-          result = {
-            outputPath: out.outputPath,
-            outputSizeBytes: out.outputSizeBytes,
-            inputSizeBytes: totalInputBytes,
-            operationType: tool.operationType,
-            mimeType: 'application/pdf',
           };
           break;
         }

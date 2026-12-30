@@ -27,12 +27,6 @@ export interface CompressPdfResult {
   pageCount: number;
 }
 
-export interface PrintHtmlResult {
-  outputPath: string;
-  outputSizeBytes: number;
-  pageCount: number;
-}
-
 interface NativeRendererContract {
   renderPdfToImages(
     pdfPath: string,
@@ -50,26 +44,12 @@ interface NativeCompressorContract {
   cancelCurrentJob(): Promise<boolean>;
 }
 
-interface NativeOfficePrintContract {
-  printHtmlToPdf(htmlContent: string, outputFilename: string): Promise<PrintHtmlResult>;
-}
-
-interface NativeFolderWatcherContract {
-  scheduleBackgroundWatch(folderUri: string, intervalMinutes: number): Promise<boolean>;
-  cancelBackgroundWatch(): Promise<boolean>;
-  consumePendingFiles?: () => Promise<string[]>;
-}
-
 const IOS_NATIVE = NativeModules.PdfNativeModule as
-  | (NativeRendererContract & NativeCompressorContract & NativeOfficePrintContract)
+  | (NativeRendererContract & NativeCompressorContract)
   | undefined;
 
 const ANDROID_RENDERER = NativeModules.PdfRendererModule as NativeRendererContract | undefined;
 const ANDROID_COMPRESSOR = NativeModules.PdfCompressorModule as NativeCompressorContract | undefined;
-const ANDROID_OFFICE_PRINT = NativeModules.OfficePrintModule as NativeOfficePrintContract | undefined;
-const NATIVE_FOLDER_WATCHER = (
-  Platform.OS === 'ios' ? NativeModules.FolderWatcherManager : NativeModules.FolderWatcherModule
-) as NativeFolderWatcherContract | undefined;
 
 function getRendererModule(): NativeRendererContract {
   const mod = Platform.OS === 'ios' ? IOS_NATIVE : ANDROID_RENDERER;
@@ -111,21 +91,6 @@ export async function compressPdf(
 }
 
 /**
- * Prints locally generated HTML/CSS to a PDF file via headless native WebView
- * (Android PrintDocumentAdapter / iOS UIPrintPageRenderer).
- */
-export async function printHtmlToPdf(
-  htmlContent: string,
-  outputFilename: string,
-): Promise<PrintHtmlResult> {
-  const mod = Platform.OS === 'ios' ? IOS_NATIVE : ANDROID_OFFICE_PRINT;
-  if (!mod) {
-    throw new Error('Native headless PDF print bridge is not linked in this build.');
-  }
-  return mod.printHtmlToPdf(htmlContent, outputFilename);
-}
-
-/**
  * Signals active native Kotlin/Swift workers to abort safely before the next page.
  */
 export async function cancelCurrentJob(): Promise<boolean> {
@@ -151,28 +116,4 @@ export function subscribePdfProgress(
     return emitter.addListener('onPdfProgress', listener);
   }
   return DeviceEventEmitter.addListener('onPdfProgress', listener);
-}
-
-export async function scheduleNativeFolderWatch(
-  folderUri: string,
-  intervalMinutes = 15,
-): Promise<boolean> {
-  if (!NATIVE_FOLDER_WATCHER) {
-    return false;
-  }
-  return NATIVE_FOLDER_WATCHER.scheduleBackgroundWatch(folderUri, intervalMinutes);
-}
-
-export async function cancelNativeFolderWatch(): Promise<boolean> {
-  if (!NATIVE_FOLDER_WATCHER) {
-    return false;
-  }
-  return NATIVE_FOLDER_WATCHER.cancelBackgroundWatch();
-}
-
-export async function consumeNativePendingWatchFiles(): Promise<string[]> {
-  if (!NATIVE_FOLDER_WATCHER?.consumePendingFiles) {
-    return [];
-  }
-  return NATIVE_FOLDER_WATCHER.consumePendingFiles();
 }

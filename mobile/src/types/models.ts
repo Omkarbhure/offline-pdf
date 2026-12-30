@@ -8,10 +8,7 @@ export type ToolId =
   | 'compress-pdf'
   | 'pdf-to-images'
   | 'ocr-extract'
-  | 'text-to-pdf'
-  | 'annotate-pdf'
-  | 'batch-convert'
-  | 'office-to-pdf';
+  | 'text-to-pdf';
 
 export type OperationType =
   | 'IMAGES_TO_PDF'
@@ -20,9 +17,7 @@ export type OperationType =
   | 'COMPRESS_PDF'
   | 'PDF_TO_IMAGES'
   | 'OCR_EXTRACT'
-  | 'TEXT_TO_PDF'
-  | 'ANNOTATE_PDF'
-  | 'OFFICE_TO_PDF';
+  | 'TEXT_TO_PDF';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -47,13 +42,8 @@ export interface ToolDefinition {
     | 'Minimize2'
     | 'FileImage'
     | 'ScanText'
-    | 'FileType'
-    | 'PenTool'
-    | 'Layers'
-    | 'FileSpreadsheet';
+    | 'FileType';
 }
-
-export type FolderWatchPreset = 'COMPRESS_PDF' | 'PDF_TO_IMAGES' | 'IMAGES_TO_PDF';
 
 export interface SelectedFile {
   id: string;

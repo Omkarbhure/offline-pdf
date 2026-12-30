@@ -1,21 +1,14 @@
 import Foundation
 import PDFKit
 import UIKit
-import WebKit
 import React
 
 @objc(PdfNativeModule)
-final class PdfNativeModule: RCTEventEmitter, WKNavigationDelegate {
+final class PdfNativeModule: RCTEventEmitter {
   private let workerQueue = DispatchQueue(label: "com.pdfconverter.ios.worker", qos: .userInitiated)
   private let lock = NSLock()
   private var isCancelledFlag = false
   private var hasListeners = false
-
-  // Active headless HTML-to-PDF state (main thread only)
-  private var activeWebView: WKWebView?
-  private var pendingPrintOutputPath: String?
-  private var pendingPrintResolve: RCTPromiseResolveBlock?
-  private var pendingPrintReject: RCTPromiseRejectBlock?
 
   override static func requiresMainQueueSetup() -> Bool {
     return false
@@ -327,104 +320,5 @@ final class PdfNativeModule: RCTEventEmitter, WKNavigationDelegate {
         reject("IO_ERROR", error.localizedDescription, error)
       }
     }
-  }
-
-  /// Renders local HTML/CSS off-screen via WKWebView + UIPrintPageRenderer into a PDF file.
-  @objc(printHtmlToPdf:outputFilename:resolver:rejecter:)
-  func printHtmlToPdf(
-    _ htmlContent: String,
-    outputFilename: String,
-    resolver resolve: @escaping RCTPromiseResolveBlock,
-    rejecter reject: @escaping RCTPromiseRejectBlock
-  ) {
-    DispatchQueue.main.async { [weak self] in
-      guard let self = self else { return }
-
-      do {
-        let outputsDir = try self.ensureOutputsDirectory()
-        let safeFilename = outputFilename.hasSuffix(".pdf") ? outputFilename : "\(outputFilename).pdf"
-        let outURL = outputsDir.appendingPathComponent(safeFilename)
-
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-
-        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 595.28, height: 841.89), configuration: config)
-        webView.navigationDelegate = self
-        self.activeWebView = webView
-        self.pendingPrintOutputPath = outURL.path
-        self.pendingPrintResolve = resolve
-        self.pendingPrintReject = reject
-
-        webView.loadHTMLString(htmlContent, baseURL: nil)
-      } catch {
-        reject("IO_ERROR", error.localizedDescription, error)
-      }
-    }
-  }
-
-  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    guard let outPath = pendingPrintOutputPath,
-          let resolve = pendingPrintResolve,
-          let reject = pendingPrintReject else {
-      return
-    }
-
-    let renderer = UIPrintPageRenderer()
-    renderer.addPrintFormatter(webView.viewPrintFormatter(), startingAtPageAt: 0)
-
-    let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
-    let printableRect = pageRect.insetBy(dx: 36, dy: 36)
-    renderer.setValue(NSValue(cgRect: pageRect), forKey: "paperRect")
-    renderer.setValue(NSValue(cgRect: printableRect), forKey: "printableRect")
-
-    let pdfData = NSMutableData()
-    renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
-    UIGraphicsBeginPDFContextToData(pdfData, pageRect, nil)
-    for pageIndex in 0..<renderer.numberOfPages {
-      UIGraphicsBeginPDFPage()
-      renderer.drawPage(at: pageIndex, in: UIGraphicsGetPDFContextBounds())
-    }
-    UIGraphicsEndPDFContext()
-
-    do {
-      let outURL = URL(fileURLWithPath: outPath)
-      try pdfData.write(to: outURL, options: .atomic)
-      let attrs = try FileManager.default.attributesOfItem(atPath: outPath)
-      let sizeBytes = (attrs[.size] as? NSNumber)?.intValue ?? pdfData.length
-
-      cleanupPrintSession()
-      resolve([
-        "outputPath": outPath,
-        "outputSizeBytes": sizeBytes,
-        "pageCount": max(1, renderer.numberOfPages)
-      ])
-    } catch {
-      cleanupPrintSession()
-      reject("IO_ERROR", error.localizedDescription, error)
-    }
-  }
-
-  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-    let reject = pendingPrintReject
-    cleanupPrintSession()
-    reject?("PRINT_ERROR", error.localizedDescription, error)
-  }
-
-  func webView(
-    _ webView: WKWebView,
-    didFailProvisionalNavigation navigation: WKNavigation!,
-    withError error: Error
-  ) {
-    let reject = pendingPrintReject
-    cleanupPrintSession()
-    reject?("PRINT_ERROR", error.localizedDescription, error)
-  }
-
-  private func cleanupPrintSession() {
-    activeWebView?.navigationDelegate = nil
-    activeWebView = nil
-    pendingPrintOutputPath = nil
-    pendingPrintResolve = nil
-    pendingPrintReject = nil
   }
 }
