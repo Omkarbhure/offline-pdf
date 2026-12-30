@@ -7,12 +7,20 @@ import {
 } from '../src/services/file/exportService';
 
 describe('exportService Android FileProvider sharing & SAF saving', () => {
-  const testFile = `${RNFS.DocumentDirectoryPath}/outputs/test_share.pdf`;
+  const testDir = `${RNFS.DocumentDirectoryPath}/outputs`;
+  const testFile = `${testDir}/export_unit_test_share.pdf`;
   const originalPlatform = Platform.OS;
 
   beforeAll(async () => {
-    await RNFS.mkdir(`${RNFS.DocumentDirectoryPath}/outputs`);
+    await RNFS.mkdir(testDir);
     await RNFS.writeFile(testFile, 'JVBERi0xLjQK', 'base64');
+  });
+
+  beforeEach(async () => {
+    await RNFS.mkdir(testDir);
+    if (!(await RNFS.exists(testFile))) {
+      await RNFS.writeFile(testFile, 'JVBERi0xLjQK', 'base64');
+    }
   });
 
   afterEach(() => {
