@@ -1,39 +1,40 @@
 # LocalPDF — Privacy-First Offline PDF Converter (Web & Android)
 
-**LocalPDF** is a zero-upload, privacy-first PDF utility built as both a responsive **Web Application** (running 100% inside client browser RAM) and an offline-first **React Native + Kotlin/Swift Mobile App** (`mobile/`) with **zero network permissions**.
+**LocalPDF** is a zero-upload, privacy-first PDF studio built as both a responsive **Web Application** (running 100% inside client browser RAM) and an offline-first **React Native + Kotlin/Swift Mobile App** (`mobile/`) with **zero network permissions**.
 
 ---
 
-## Core Capabilities
+## Core Capabilities & Platform Boundaries
 
 ### Web App (`src/`)
-- **PDF to DOCX** — Extracts document structure and paragraphs into editable `.docx` archives (`jszip`).
-- **PDF to JPG** — Renders crisp raster page images locally via a `pdfjs-dist` worker and HTML5 Canvas with per-page and stacked pixel-area safety bounds.
-- **PDF to XLSX** — Detects tabular X/Y rows and columns into Microsoft Excel workbooks (`xlsx@0.20.3`).
-- **Size-Wise Compress PDF** — Offers **Light (`-25%`)**, **Balanced (`-50%`)**, **Extreme (`-75%`)**, and a custom **15%–85% reduction slider** with an interactive Page-1 **Before / After** split quality preview.
-- **Merge PDFs & Images to PDF** — Multi-file dropzone with live Page-1 PDF JPEG thumbnails, page counts, up/down reordering, and JPG/PNG-to-PDF assembly (`pdf-lib`).
-- **Safety Bounds & Cancellation** — Enforces a `100 MB` file size limit, `200`-page browser limit, `4,096px` / `4M px` per-page canvas clamp (`src/utils/pdfBounds.ts`), `90s` conversion timeout, and mid-job `Cancel` support (`AbortController`).
+- **PDF to DOCX** — Extracts selectable text paragraphs into `.docx` archives (`jszip`). *(Does not OCR scanned PDFs or preserve complex layouts, images, or custom fonts.)*
+- **PDF to JPG (ZIP)** — Renders every PDF page one at a time via `pdfjs-dist` worker and Canvas (`clampCanvasDimensions` clamped) and exports each page as an individual `.jpg` inside a `.zip` archive (`jszip`) with cancellation.
+- **PDF to XLSX** — Detects selectable tabular X/Y rows into Microsoft Excel workbooks (`xlsx@0.20.3`). *(Requires a selectable text layer; scanned/image PDFs output placeholder rows.)*
+- **Size-Wise Compress PDF** — Offers **Light (`-25%`)**, **Balanced (`-50%`)**, **Extreme (`-75%`)**, and a custom **15%–85% reduction slider** with an interactive Page-1 **Before / After** quality preview.
+- **Merge PDFs & Images to PDF** — Multi-file dropzone with live Page-1 PDF thumbnails, page counts, up/down reordering, and JPG/PNG-to-PDF assembly (`pdf-lib`).
+- **Safety Bounds & Cancellation** — `100 MB` file cap, `200`-page browser limit, `4,096px` / `4M px` per-page canvas clamp (`src/utils/pdfBounds.ts`), `90s` conversion timeout, and mid-job `Cancel` (`AbortController`).
 
 ### Android Mobile App (`mobile/`)
-- Built with **React Native (TypeScript strict mode)**, **Zustand**, **SQLite**, **Kotlin native modules** (`PdfRendererModule`, `PdfCompressorModule`), and **on-device ML Kit OCR** (`@react-native-ml-kit/text-recognition`).
-- Supports the 7 core tools: **Images to PDF**, **Merge PDFs**, **Split PDF**, **Compress PDF**, **PDF to Images**, **OCR Text Extract**, and **Text to PDF**.
-- Enforces OS-level offline isolation (`tools:node="remove"` for `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `DOWNLOAD_WITHOUT_NOTIFICATION`, and `WAKE_LOCK`), `android:allowBackup="false"`, Android 12+ `data_extraction_rules.xml`, cold-start stale cache cleanup (`picked/` and `jobs/`), `500`-page ceilings, `3.24M px` bitmap bounds, and per-operation timeouts.
-- Full mobile documentation and security details: see [mobile/README.md](mobile/README.md) and [SECURITY_CONCERNS.md](SECURITY_CONCERNS.md).
+- Built with **React Native (TypeScript strict mode)**, **Zustand**, **SQLite**, **Kotlin native modules** (`PdfRendererModule`, `PdfCompressorModule`, `FileExportModule`), and **on-device ML Kit OCR** (`@react-native-ml-kit/text-recognition`).
+- Supports the 7 core offline tools: **Images to PDF**, **Merge PDFs**, **Split PDF**, **Compress PDF**, **PDF to Images**, **OCR Text Extract**, and **Text to PDF** (plus offline encrypted PDF viewing in RAM only).
+- **Security & Privacy Controls:**
+  - OS-level network stripping (`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `DOWNLOAD_WITHOUT_NOTIFICATION`, `WAKE_LOCK` removed at manifest merge time — 3 allowlisted permissions remain).
+  - `android:allowBackup="false"`, `backup_rules.xml`, and Android 12+ `data_extraction_rules.xml`.
+  - Cold-start purge of stale `picked/` and `jobs/` cache directories (`clearStaleTempCaches`).
+  - Android `FileProvider` `content://` sharing (`FileExportModule.shareFile`, confined to `filesDir/outputs/`) and SAF `ACTION_CREATE_DOCUMENT` saving (`saveDocument`) with sanitized filenames and cancel handling.
+  - History privacy controls: **"Clear History"** (`HistoryScreen` & `SettingsScreen`) and persistent **"Don't save history"** toggle (`SettingsScreen`).
+  - File size safety limits for pure-JS operations (`50 MB` single PDF, `80 MB` merge batch, `20 MB` per image / `60 MB` total images, `50 MB` / `60 MB` Searchable PDF) and `500`-page (`100` OCR) / `3.24M px` native limits.
+- **Encrypted PDF Limitation:** Encrypted PDFs open in `PdfViewerScreen` (RAM-only prompt); conversion/merging/splitting/compression tools require unencrypted PDFs first.
+- See [mobile/README.md](mobile/README.md), [mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md](mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md), [mobile/docs/NATIVE_PDF_STREAMING_PROPOSAL.md](mobile/docs/NATIVE_PDF_STREAMING_PROPOSAL.md), [SECURITY_CONCERNS.md](SECURITY_CONCERNS.md), and [RISKS_AND_SECURITY_BUGS.md](RISKS_AND_SECURITY_BUGS.md).
 
 ---
 
-## Pre-Built Compressed Android APKs (`public/downloads/`)
+## Android APKs (`public/downloads/`) Status
 
-The `public/downloads/` artifacts hold pre-built compressed split APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with R8 shrinking enabled:
+> [!NOTE]
+> Web APK download buttons are hidden (`APK_DOWNLOADS_ENABLED = false` in [apkDownloads.ts](src/constants/apkDownloads.ts)) until newly signed split APKs are rebuilt with a fresh release keystore and verified via `apksigner verify --print-certs` and `aapt2 dump permissions`. APK byte sizes are injected dynamically at build time in [vite.config.ts](vite.config.ts) (`__APK_BUILD_METADATA__`).
 
-| File | Target Architecture | Size |
-|---|---|---:|
-| `public/downloads/OfflinePDF-v1.0.apk` | Modern Android 8.0+ phones (`arm64-v8a`) | **18.23 MB** |
-| `public/downloads/OfflinePDF-v1.0-armeabi-v7a.apk` | Legacy 32-bit Android phones (`armeabi-v7a`) | **16.61 MB** |
-| `public/downloads/OfflinePDF-v1.0-x86_64.apk` | PC Android Emulators (`x86_64`) | **18.64 MB** |
-
-> [!IMPORTANT]
-> Release builds in `mobile/android/app/build.gradle` no longer fall back to `debug.keystore` or default passwords—you must provide your own release keystore credentials (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) when building new APKs or `.aab` bundles. Production releases are built and checksummed (`SHA256SUMS.txt`) via GitHub Actions + Fastlane.
+Follow [mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md](mobile/docs/KEYSTORE_ROTATION_AND_RELEASE.md) to generate a production keystore outside the repository, configure CI secrets, rebuild split APKs + AAB, and verify them cleanly.
 
 ---
 
@@ -47,27 +48,20 @@ The `public/downloads/` artifacts hold pre-built compressed split APKs (`arm64-v
 │       ├── android-release.yml             # CI/CD QA, manifest allowlist, signed APKs + AAB + SHA256SUMS
 │       └── ci-security.yml                 # Web QA/CSP parity, npm audit, and Gitleaks secret scan
 ├── public/
-│   ├── _headers                            # Strict CSP & security headers (Cloudflare/Netlify)
-│   └── downloads/                          # Compressed split APKs served directly by the web app
-├── src/
-│   ├── components/                         # UI cards, 3D visuals, progress, FormatSelector, ActionFooter
-│   ├── constants/formats.ts                # Output format definitions & compression presets
-│   ├── hooks/                              # usePdfConverter, useThemeMode, useTouchDevice
-│   ├── services/                           # webPdfConverter.ts, pdfThumbnail.ts
-│   ├── types/converter.ts
-│   └── utils/                              # fileHelpers.ts, pdfBounds.ts
+│   ├── _headers                            # Strict CSP (no 'unsafe-inline' in style-src) & headers
+│   └── downloads/                          # Split APK staging directory (hidden until re-signed & verified)
+├── src/                                    # Vite React web app (self-hosted fonts, ZIP JPG export, UI notices)
 ├── tests/                                  # Web bounds, timeout, cancellation & corrupted/oversized tests
-├── mobile/                                 # Offline-first React Native (Android & iOS) project
-│   ├── android/                            # Kotlin PdfRenderer/PdfCompressor, manifest allowlist, backup rules
-│   ├── ios/PdfConverter/                   # Swift PDFKit native bridge
-│   ├── src/                                # 7 core screens, Zustand store, SQLite history, pdf-lib/OCR services
-│   ├── __tests__/                          # Jest unit, temp cache, & SRS benchmark suite
-│   ├── e2e/                                # Detox E2E specs (require device/emulator)
+├── mobile/
+│   ├── android/                            # Kotlin PdfRenderer, PdfCompressor, FileExportModule, manifest rules
+│   ├── ios/PdfConverter/                   # Swift PDFKit native bridge (untested without macOS/Xcode)
+│   ├── docs/                               # Keystore rotation guide, native streaming proposal, QA/Use cases
+│   ├── __tests__/                          # Jest unit, export, history, cache & SRS benchmark suites
 │   └── fastlane/                           # Fastlane build (AAB + split APKs) & Play Store lanes
-├── package.json
-├── tailwind.config.js
-├── vercel.json                             # Strict CSP & security headers for Vercel
-└── vite.config.ts
+├── RISKS_AND_SECURITY_BUGS.md
+├── SECURITY_CONCERNS.md
+├── vercel.json                             # Matches public/_headers CSP identically
+└── vite.config.ts                          # Build-time APK byte metadata + chunk splitting
 ```
 
 ---
@@ -81,11 +75,7 @@ The `public/downloads/` artifacts hold pre-built compressed split APKs (`arm64-v
 ### Web App
 ```bash
 npm install
-
-# Start Vite dev server (http://localhost:5173/)
-npm run dev
-
-# Type-check, run bounds tests, and build production bundle into dist/
+npm run dev        # http://localhost:5173/
 npm run typecheck
 npm test
 npm run build
@@ -95,41 +85,8 @@ npm run build
 ```bash
 cd mobile
 npm install
-
-# TypeScript strict mode, ESLint, and Jest unit/benchmark suite
 npm run typecheck
 npm run lint
 npm test
-
-# Verify source & merged release AndroidManifest allowlists
 npm run verify:manifest
 ```
-
-Build signed split APKs + release App Bundle (`mobile/android`) with your keystore credentials set:
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Java\jdk-22"
-$env:ANDROID_KEYSTORE_PATH = "C:\path\to\your-release.keystore"
-$env:ANDROID_KEYSTORE_PASSWORD = "..."
-$env:ANDROID_KEY_ALIAS = "..."
-$env:ANDROID_KEY_PASSWORD = "..."
-Set-Location mobile\android
-.\gradlew.bat bundleRelease assembleRelease --offline --no-daemon --max-workers=2
-```
-
----
-
-## Deployment
-
-### Web App (Vercel / Cloudflare Pages / Netlify)
-- **Branch:** `main`
-- **Root Directory:** `.` *(repository root)*
-- **Framework Preset:** `Vite`
-- **Build Command:** `npm run build`
-- **Output Directory:** `dist`
-
-Strict CSP (`default-src 'self'`, `script-src 'self'`, `worker-src 'self'`, `connect-src 'self'`, `base-uri 'none'`, `form-action 'none'`, `object-src 'none'`, `frame-ancestors 'none'`) and APK download headers are kept identical across [vercel.json](vercel.json) and [public/_headers](public/_headers).
-
-### Google Play Store (`.aab`) & GitHub Releases
-1. Generate a dedicated Play Store upload keystore locally (`keytool -genkeypair ...`) — never reuse `debug.keystore` or test keystores.
-2. Add GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (and `PLAY_STORE_JSON_KEY` for Play Console deployment).
-3. Push to `main` or tag `v*` to run QA, manifest verification, APK/AAB builds, and `SHA256SUMS.txt` generation.
