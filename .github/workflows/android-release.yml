@@ -43,6 +43,11 @@ jobs:
       - name: Run Jest unit and benchmark tests
         run: npm test -- --ci --verbose
 
+      - name: Report npm audit and fail on critical production advisories
+        run: |
+          npm audit || true
+          npm audit --omit=dev --audit-level=critical
+
       - name: Audit source AndroidManifest.xml (zero INTERNET permission)
         run: |
           chmod +x scripts/verify-offline-manifest.sh

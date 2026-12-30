@@ -1,0 +1,100 @@
+name: Security Audit, Web QA & Secret Scanning
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-qa-and-audit:
+    name: Web Typecheck, Bounds Tests, CSP Parity & npm audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Verify web CSP parity between vercel.json and public/_headers
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+            const vCsp = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Policy')?.value?.trim();
+            const hCsp = fs.readFileSync('public/_headers', 'utf8').match(/Content-Security-Policy:\s*(.+)/)?.[1]?.trim();
+            if (!vCsp || vCsp !== hCsp) {
+              console.error('CSP header mismatch between vercel.json and public/_headers');
+              process.exit(1);
+            }
+            console.log('CSP header parity verified:', vCsp);
+          "
+
+      - name: Run Web typecheck, tests, and production build
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Run strict npm audit on Web workspace
+        run: npm audit --audit-level=moderate
+
+  mobile-dependency-audit:
+    name: Mobile Dependency Audit (Critical Gate + Advisory Report)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci
+
+      - name: Report full npm audit status (advisory)
+        run: npm audit || true
+
+      - name: Enforce zero critical production advisories
+        run: npm audit --omit=dev --audit-level=critical
+
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan repository for hardcoded secrets & keystores
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
