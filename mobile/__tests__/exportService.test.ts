@@ -1,8 +1,12 @@
 import RNFS from 'react-native-fs';
 import { NativeModules, Platform, Share } from 'react-native';
-import { shareLocalFile } from '../src/services/file/exportService';
+import {
+  sanitizeExportFilename,
+  saveOutputToDownloads,
+  shareLocalFile,
+} from '../src/services/file/exportService';
 
-describe('exportService Android FileProvider sharing', () => {
+describe('exportService Android FileProvider sharing & SAF saving', () => {
   const testFile = `${RNFS.DocumentDirectoryPath}/outputs/test_share.pdf`;
   const originalPlatform = Platform.OS;
 
@@ -20,13 +24,45 @@ describe('exportService Android FileProvider sharing', () => {
     await RNFS.unlink(testFile).catch(() => {});
   });
 
+  it('sanitizes traversal and reserved characters in export filenames', () => {
+    expect(sanitizeExportFilename('../../../etc/passwd.pdf')).toBe('passwd.pdf');
+    expect(sanitizeExportFilename('my:report*2026?.pdf')).toBe('my_report_2026_.pdf');
+    expect(sanitizeExportFilename('   ...   ', 'fallback.pdf')).toBe('fallback.pdf');
+    expect(sanitizeExportFilename('a..b\\c/clean name.pdf')).toBe('clean name.pdf');
+  });
+
   it('delegates Android sharing to FileExportModule.shareFile instead of raw file:// text', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     const mockShareFile = jest.fn().mockResolvedValue(true);
-    NativeModules.FileExportModule = { shareFile: mockShareFile };
+    NativeModules.FileExportModule = { shareFile: mockShareFile, saveDocument: jest.fn() };
 
     await shareLocalFile(`file://${testFile}`, 'Merged PDF');
     expect(mockShareFile).toHaveBeenCalledWith(testFile, 'Merged PDF');
+  });
+
+  it('saves via SAF ACTION_CREATE_DOCUMENT on Android and returns null on cancel', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    const mockSaveDocument = jest
+      .fn()
+      .mockResolvedValueOnce({
+        cancelled: false,
+        savedUri: 'content://com.android.externalstorage.documents/document/primary%3Aout.pdf',
+        filename: 'report_out.pdf',
+      })
+      .mockResolvedValueOnce({
+        cancelled: true,
+        savedUri: null,
+        filename: null,
+      });
+
+    NativeModules.FileExportModule = { shareFile: jest.fn(), saveDocument: mockSaveDocument };
+
+    const saved = await saveOutputToDownloads(testFile, '../../bad:name/report:out.pdf');
+    expect(saved).toBe('content://com.android.externalstorage.documents/document/primary%3Aout.pdf');
+    expect(mockSaveDocument).toHaveBeenCalledWith(testFile, 'report_out.pdf');
+
+    const cancelled = await saveOutputToDownloads(testFile, 'report.pdf');
+    expect(cancelled).toBeNull();
   });
 
   it('uses Share.share with URL on iOS', async () => {

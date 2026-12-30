@@ -317,8 +317,11 @@ export function ProgressResultScreen({ route, navigation }: Props) {
     }
     try {
       const savedPath = await saveOutputToDownloads(lastResult.outputPath);
+      if (!savedPath) {
+        return;
+      }
       setSavedDownloadsPath(savedPath);
-      Alert.alert('Saved to Downloads', `File saved locally:\n${savedPath}`);
+      Alert.alert('File Saved', 'Your converted document was saved cleanly.');
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Unable to save file.';
       Alert.alert('Save Failed', msg);
