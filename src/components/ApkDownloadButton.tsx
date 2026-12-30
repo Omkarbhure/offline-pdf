@@ -20,7 +20,9 @@ export function ApkDownloadButton({
   onUnavailable,
   variant = 'hero',
 }: ApkDownloadButtonProps) {
-  const [apkSizeBytes, setApkSizeBytes] = useState<number>(APK_ARTIFACTS.arm64.fallbackBytes);
+  const [apkSizeBytes, setApkSizeBytes] = useState<number | null>(
+    APK_ARTIFACTS.arm64.sizeBytes,
+  );
   const [checking, setChecking] = useState<boolean>(false);
 
   useEffect(() => {
@@ -135,19 +137,23 @@ export function ApkDownloadButton({
       <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
         Recommended for most phones (64-bit) · Legacy/Emulator:{' '}
         <a
-          href="/downloads/OfflinePDF-v1.0-armeabi-v7a.apk"
-          download="OfflinePDF-v1.0-armeabi-v7a.apk"
+          href={APK_ARTIFACTS.arm32.path}
+          download={APK_ARTIFACTS.arm32.filename}
           className="font-medium text-[#2563EB] underline-offset-2 hover:underline dark:text-[#60A5FA]"
         >
-          Old 32-bit Phone (16.7 MB)
+          {APK_ARTIFACTS.arm32.sizeBytes
+            ? `Old 32-bit Phone (${formatFileSize(APK_ARTIFACTS.arm32.sizeBytes)})`
+            : 'Old 32-bit Phone'}
         </a>
         {' · '}
         <a
-          href="/downloads/OfflinePDF-v1.0-x86_64.apk"
-          download="OfflinePDF-v1.0-x86_64.apk"
+          href={APK_ARTIFACTS.x86_64.path}
+          download={APK_ARTIFACTS.x86_64.filename}
           className="font-medium text-[#2563EB] underline-offset-2 hover:underline dark:text-[#60A5FA]"
         >
-          PC Emulator x86_64 (18.7 MB)
+          {APK_ARTIFACTS.x86_64.sizeBytes
+            ? `PC Emulator x86_64 (${formatFileSize(APK_ARTIFACTS.x86_64.sizeBytes)})`
+            : 'PC Emulator x86_64'}
         </a>
       </p>
     </div>
