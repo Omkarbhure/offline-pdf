@@ -61,10 +61,10 @@ function Tilt3DCard({ children, onClick, ariaLabel }: TiltCardProps) {
 const TOOL_CARDS = [
   {
     id: 'jpg' as OutputFormatId,
-    title: 'PDF to JPG',
-    badge: 'HD Raster',
+    title: 'PDF to JPG (ZIP)',
+    badge: 'Per-Page JPGs',
     description:
-      'Render crisp 1.5x–2.0x page bitmaps with a local Canvas worker. Instant visual preview included.',
+      'Render every page one at a time at crisp resolution and export all JPGs together in a ZIP archive.',
     icon: FileImage,
     accentBg: 'bg-[#EFF6FF] text-[#2563EB] dark:bg-[#1E293B] dark:text-[#60A5FA]',
   },

@@ -17,7 +17,6 @@ import {
   MAX_WEB_IMAGE_INPUTS,
   MAX_WEB_IMAGE_PIXELS,
   MAX_WEB_PDF_PAGES,
-  MAX_WEB_STACKED_CANVAS_PIXELS,
   assertJobNotAborted,
   assertPageCountWithinLimit,
   clampCanvasDimensions,
@@ -135,122 +134,81 @@ async function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Pro
   });
 }
 
-async function convertPdfToJpgBlob(
+async function convertPdfToJpgZipBlob(
   pdfDoc: pdfjsLib.PDFDocumentProxy,
   onProgress: (percent: number) => void,
   signal?: AbortSignal,
   deadlineMs?: number,
 ): Promise<{ blob: Blob; note?: string }> {
   const totalPages = pdfDoc.numPages;
-  const maxCanvasHeight = 14000;
-  const pageGap = 16;
+  const padWidth = Math.max(2, String(totalPages).length);
+  const zip = new JSZip();
 
-  // Inspect page 1 to compute safe target width & scale within browser canvas bounds
-  const firstPage = await pdfDoc.getPage(1);
-  const firstBaseViewport = firstPage.getViewport({ scale: 1 });
-  const targetWidth = Math.min(1240, Math.max(820, Math.round(firstBaseViewport.width * 1.5)));
-  const baseScale = targetWidth / Math.max(1, firstBaseViewport.width);
-
-  // Measure scaled page heights and limit pages if needed so browser canvas never exceeds limit
-  const pageRenderPlans: { pageNum: number; width: number; height: number; scale: number }[] = [];
-  let totalHeight = 0;
-  let runningMaxWidth = 1;
-
-  for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
-    assertJobNotAborted(signal, deadlineMs);
-    const page = pageNum === 1 ? firstPage : await pdfDoc.getPage(pageNum);
-    const rawVp = page.getViewport({ scale: baseScale });
-    const clamped = clampCanvasDimensions(
-      rawVp.width,
-      rawVp.height,
-      MAX_WEB_CANVAS_EDGE,
-      MAX_WEB_CANVAS_PIXELS,
-    );
-    const effectiveScale = baseScale * clamped.scaleMultiplier;
-    const w = clamped.width;
-    const h = clamped.height;
-    const nextMaxWidth = Math.max(runningMaxWidth, w);
-    const projectedHeight = totalHeight + h + (pageRenderPlans.length > 0 ? pageGap : 0);
-
-    if (
-      (projectedHeight > maxCanvasHeight ||
-        nextMaxWidth * projectedHeight > MAX_WEB_STACKED_CANVAS_PIXELS) &&
-      pageRenderPlans.length > 0
-    ) {
-      break;
-    }
-    runningMaxWidth = nextMaxWidth;
-    totalHeight = projectedHeight;
-    pageRenderPlans.push({ pageNum, width: w, height: h, scale: effectiveScale });
-  }
-
-  const outputSize = clampCanvasDimensions(
-    runningMaxWidth,
-    Math.max(1, totalHeight),
-    MAX_WEB_CANVAS_EDGE * 4,
-    MAX_WEB_STACKED_CANVAS_PIXELS,
-  );
-  const maxWidth = outputSize.width;
-  const outputCanvas = document.createElement('canvas');
-  outputCanvas.width = outputSize.width;
-  outputCanvas.height = outputSize.height;
-
-  const ctx = outputCanvas.getContext('2d');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Browser 2D canvas context is unavailable.');
   }
 
-  // Paint solid background so JPEG has no transparent/black regions
-  ctx.fillStyle = '#E2E8F0';
-  ctx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
-
-  const scratchCanvas = document.createElement('canvas');
-  const scratchCtx = scratchCanvas.getContext('2d');
-  if (!scratchCtx) {
-    throw new Error('Browser 2D canvas context is unavailable.');
-  }
-
-  let offsetY = 0;
   try {
-    for (let i = 0; i < pageRenderPlans.length; i += 1) {
+    for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
       assertJobNotAborted(signal, deadlineMs);
-      const plan = pageRenderPlans[i];
-      const page = await pdfDoc.getPage(plan.pageNum);
-      const viewport = page.getViewport({ scale: plan.scale });
+      const page = await pdfDoc.getPage(pageNum);
+      try {
+        const baseViewport = page.getViewport({ scale: 1 });
+        const targetWidth = Math.min(1240, Math.max(820, Math.round(baseViewport.width * 1.5)));
+        const baseScale = targetWidth / Math.max(1, baseViewport.width);
+        const rawViewport = page.getViewport({ scale: baseScale });
+        const clamped = clampCanvasDimensions(
+          rawViewport.width,
+          rawViewport.height,
+          MAX_WEB_CANVAS_EDGE,
+          MAX_WEB_CANVAS_PIXELS,
+        );
+        const viewport =
+          clamped.scaleMultiplier < 1
+            ? page.getViewport({ scale: baseScale * clamped.scaleMultiplier })
+            : rawViewport;
 
-      scratchCanvas.width = plan.width;
-      scratchCanvas.height = plan.height;
-      scratchCtx.fillStyle = '#FFFFFF';
-      scratchCtx.fillRect(0, 0, plan.width, plan.height);
+        canvas.width = clamped.width;
+        canvas.height = clamped.height;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      await page.render({
-        canvasContext: scratchCtx,
-        canvas: scratchCanvas,
-        viewport,
-      }).promise;
+        await page.render({
+          canvasContext: ctx,
+          canvas,
+          viewport,
+        }).promise;
 
-      const drawW = Math.round(plan.width * outputSize.scaleMultiplier);
-      const drawH = Math.round(plan.height * outputSize.scaleMultiplier);
-      const offsetX = Math.floor((maxWidth - drawW) / 2);
-      ctx.drawImage(scratchCanvas, offsetX, offsetY, drawW, drawH);
-      offsetY += drawH + Math.round(pageGap * outputSize.scaleMultiplier);
-      page.cleanup();
+        assertJobNotAborted(signal, deadlineMs);
+        const pageJpegBlob = await canvasToJpegBlob(canvas, 0.92);
+        const filename = `page_${String(pageNum).padStart(padWidth, '0')}.jpg`;
+        zip.file(filename, pageJpegBlob);
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+        page.cleanup();
+      }
 
-      onProgress(15 + Math.round(((i + 1) / pageRenderPlans.length) * 75));
+      onProgress(15 + Math.round((pageNum / totalPages) * 75));
     }
 
-    onProgress(94);
-    const blob = await canvasToJpegBlob(outputCanvas, 0.92);
-    const note =
-      pageRenderPlans.length < totalPages
-        ? `Rendered first ${pageRenderPlans.length} of ${totalPages} pages to stay within browser canvas limits.`
-        : undefined;
-    return { blob, note };
+    assertJobNotAborted(signal, deadlineMs);
+    onProgress(95);
+    const blob = await zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/zip',
+    });
+    assertJobNotAborted(signal, deadlineMs);
+
+    return {
+      blob,
+      note: `Exported ${totalPages} page${totalPages === 1 ? '' : 's'} as individual JPG files in a ZIP archive.`,
+    };
   } finally {
-    scratchCanvas.width = 0;
-    scratchCanvas.height = 0;
-    outputCanvas.width = 0;
-    outputCanvas.height = 0;
+    canvas.width = 0;
+    canvas.height = 0;
   }
 }
 
@@ -656,7 +614,9 @@ export async function convertPdfLocally(
         ? '-merged'
         : formatId === 'images-to-pdf'
           ? '-images'
-          : '';
+          : formatId === 'jpg'
+            ? '-jpg-pages'
+            : '';
   const filename = `${baseName}${suffix}.${format.extension}`;
   const totalSourceBytes = sources.reduce((sum, item) => sum + item.sizeBytes, 0);
 
@@ -732,7 +692,7 @@ export async function convertPdfLocally(
     let result: { blob: Blob; note?: string };
     switch (formatId) {
       case 'jpg':
-        result = await convertPdfToJpgBlob(pdfDoc, onProgress, signal, deadlineMs);
+        result = await convertPdfToJpgZipBlob(pdfDoc, onProgress, signal, deadlineMs);
         break;
       case 'docx':
         result = await convertPdfToDocxBlob(pdfDoc, onProgress, signal, deadlineMs);

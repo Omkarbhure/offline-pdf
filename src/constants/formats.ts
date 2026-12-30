@@ -14,10 +14,10 @@ export const OUTPUT_FORMATS: OutputFormatOption[] = [
   },
   {
     id: 'jpg',
-    label: 'PDF to JPG',
-    extension: 'jpg',
-    mimeType: 'image/jpeg',
-    description: 'High-resolution image export',
+    label: 'PDF to JPG (ZIP)',
+    extension: 'zip',
+    mimeType: 'application/zip',
+    description: 'Every page rendered as JPG inside a ZIP archive',
     mode: 'single-pdf',
   },
   {
