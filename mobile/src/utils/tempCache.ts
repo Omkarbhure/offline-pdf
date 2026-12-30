@@ -31,6 +31,10 @@ export function normalizeFsPath(uriOrPath: string): string {
   return uriOrPath.startsWith('file://') ? uriOrPath.slice(7) : uriOrPath;
 }
 
+function toCompareKey(uriOrPath: string): string {
+  return normalizeFsPath(uriOrPath).replace(/\\/g, '/');
+}
+
 /**
  * Deletes a list of temporary files or directories without throwing if missing.
  */
@@ -47,4 +51,44 @@ export async function cleanupTempPaths(paths: string[]): Promise<void> {
       }
     }),
   );
+}
+
+/**
+ * Sweeps stale temporary artifacts inside picked/ and jobs/ on cold start
+ * without touching saved outputs/ or any file currently referenced by an active job.
+ */
+export async function clearStaleTempCaches(
+  protectedPaths: string[] = [],
+  isJobActive = false,
+): Promise<number> {
+  if (isJobActive) {
+    return 0;
+  }
+
+  const protectedSet = new Set(protectedPaths.map(toCompareKey));
+  let removedCount = 0;
+
+  for (const tempDir of [TEMP_PICKER_DIR, TEMP_JOBS_DIR]) {
+    try {
+      if (!(await RNFS.exists(tempDir))) {
+        continue;
+      }
+      const entries = await RNFS.readDir(tempDir);
+      for (const entry of entries) {
+        if (protectedSet.has(toCompareKey(entry.path))) {
+          continue;
+        }
+        try {
+          await RNFS.unlink(entry.path);
+          removedCount += 1;
+        } catch {
+          // Best-effort per-entry cleanup
+        }
+      }
+    } catch {
+      // Never block app startup on temp cache enumeration errors
+    }
+  }
+
+  return removedCount;
 }

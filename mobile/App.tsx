@@ -6,6 +6,7 @@ import { AppNavigator } from './src/navigation/AppNavigator';
 import { getHistoryItems, initHistoryDb } from './src/services/historyService';
 import { useAppStore } from './src/store/useAppStore';
 import { useTheme } from './src/theme/useTheme';
+import { clearStaleTempCaches } from './src/utils/tempCache';
 
 function AppShell() {
   const theme = useTheme();
@@ -35,6 +36,12 @@ function AppShell() {
     }
 
     bootstrapLocalDb();
+
+    const state = useAppStore.getState();
+    const isJobActive = state.job.status === 'running' || state.job.status === 'cancelling';
+    const protectedUris = state.selectedFiles.map((f) => f.uri);
+    clearStaleTempCaches(protectedUris, isJobActive).catch(() => {});
+
     return () => {
       active = false;
     };
