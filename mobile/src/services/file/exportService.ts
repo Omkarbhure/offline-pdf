@@ -1,6 +1,18 @@
-import { Platform, Share } from 'react-native';
+import { NativeModules, Platform, Share } from 'react-native';
 import RNFS from 'react-native-fs';
 import { ensureDirExists, normalizeFsPath } from '../../utils/tempCache';
+
+interface NativeFileExportContract {
+  shareFile(filePath: string, title: string): Promise<boolean>;
+}
+
+function getNativeFileExportModule(): NativeFileExportContract {
+  const mod = NativeModules.FileExportModule as NativeFileExportContract | undefined;
+  if (!mod) {
+    throw new Error('Native Android FileProvider share module is not linked in this build.');
+  }
+  return mod;
+}
 
 function toShareUri(pathOrUri: string): string {
   if (pathOrUri.startsWith('file://') || pathOrUri.startsWith('content://')) {
@@ -41,6 +53,8 @@ export async function saveOutputToDownloads(
 
 /**
  * Invokes the native OS Share Sheet for a local converted file.
+ * On Android, delegates to FileExportModule (FileProvider content:// URI + ACTION_SEND
+ * with FLAG_GRANT_READ_URI_PERMISSION) so raw file:// paths are never exposed.
  */
 export async function shareLocalFile(
   filePath: string,
@@ -51,10 +65,11 @@ export async function shareLocalFile(
     throw new Error('Output file no longer exists on device.');
   }
 
+  if (Platform.OS === 'android') {
+    await getNativeFileExportModule().shareFile(cleanPath, title);
+    return;
+  }
+
   const fileUri = toShareUri(cleanPath);
-  await Share.share(
-    Platform.OS === 'ios'
-      ? { title, url: fileUri }
-      : { title, message: fileUri, url: fileUri },
-  );
+  await Share.share({ title, url: fileUri });
 }
