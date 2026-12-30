@@ -27,6 +27,10 @@ export type PdfErrorCode =
 export const MAX_PDF_PAGES = 500;
 export const MAX_IMAGE_INPUTS = 100;
 export const MAX_IMAGE_PIXELS = 40_000_000;
+export const MAX_JS_SINGLE_PDF_BYTES = 50 * 1024 * 1024;
+export const MAX_JS_TOTAL_MERGE_BYTES = 80 * 1024 * 1024;
+export const MAX_JS_SINGLE_IMAGE_BYTES = 20 * 1024 * 1024;
+export const MAX_JS_TOTAL_IMAGES_BYTES = 60 * 1024 * 1024;
 export const DEFAULT_OPERATION_TIMEOUT_MS = 120_000;
 
 export class PdfServiceError extends Error {
@@ -87,8 +91,33 @@ function mapPdfLoadError(error: unknown): never {
   throw new PdfServiceError('CORRUPTED_PDF', 'Corrupted PDF file.');
 }
 
-async function loadPdfFromPath(uriOrPath: string): Promise<PDFDocument> {
+function formatMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export async function getReadableFileSizeBytes(uriOrPath: string): Promise<number> {
   const path = normalizeFsPath(uriOrPath);
+  try {
+    const stat = await RNFS.stat(path);
+    return Number(stat.size) || 0;
+  } catch {
+    throw new PdfServiceError('IO_ERROR', 'Unable to read the selected file.');
+  }
+}
+
+async function loadPdfFromPath(
+  uriOrPath: string,
+  maxBytes = MAX_JS_SINGLE_PDF_BYTES,
+): Promise<PDFDocument> {
+  const path = normalizeFsPath(uriOrPath);
+  const sizeBytes = await getReadableFileSizeBytes(path);
+  if (sizeBytes > maxBytes) {
+    throw new PdfServiceError(
+      'LIMIT_EXCEEDED',
+      `PDF is ${formatMb(sizeBytes)}, exceeding the ${formatMb(maxBytes)} safe memory limit for on-device JS processing.`,
+    );
+  }
+
   let base64Data: string;
   try {
     base64Data = await RNFS.readFile(path, 'base64');
@@ -247,6 +276,25 @@ export async function imagesToPdf(
   const tempPathsToClean: string[] = [];
 
   try {
+    let totalImageBytes = 0;
+    for (const imageUri of imageUris) {
+      assertNotAborted(signal, deadlineMs);
+      const imageSize = await getReadableFileSizeBytes(imageUri);
+      if (imageSize > MAX_JS_SINGLE_IMAGE_BYTES) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          `An image is ${formatMb(imageSize)}, exceeding the ${formatMb(MAX_JS_SINGLE_IMAGE_BYTES)} per-image memory limit.`,
+        );
+      }
+      totalImageBytes += imageSize;
+      if (totalImageBytes > MAX_JS_TOTAL_IMAGES_BYTES) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          `Total selected images (${formatMb(totalImageBytes)}) exceed the ${formatMb(MAX_JS_TOTAL_IMAGES_BYTES)} batch memory limit.`,
+        );
+      }
+    }
+
     const pdfDoc = await PDFDocument.create();
     const total = imageUris.length;
     onProgress?.(0, 0, total);
@@ -352,6 +400,25 @@ export async function mergePdfs(
   const tempPathsToClean: string[] = [];
 
   try {
+    let totalMergeBytes = 0;
+    for (const pdfUri of pdfUris) {
+      assertNotAborted(signal, deadlineMs);
+      const fileBytes = await getReadableFileSizeBytes(pdfUri);
+      if (fileBytes > MAX_JS_SINGLE_PDF_BYTES) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          `PDF is ${formatMb(fileBytes)}, exceeding the ${formatMb(MAX_JS_SINGLE_PDF_BYTES)} single-file merge limit.`,
+        );
+      }
+      totalMergeBytes += fileBytes;
+      if (totalMergeBytes > MAX_JS_TOTAL_MERGE_BYTES) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          `Combined PDF size (${formatMb(totalMergeBytes)}) exceeds the ${formatMb(MAX_JS_TOTAL_MERGE_BYTES)} safe merge memory limit.`,
+        );
+      }
+    }
+
     const mergedDoc = await PDFDocument.create();
     const totalDocs = pdfUris.length;
     let totalCopiedPages = 0;

@@ -27,7 +27,14 @@ function toFileUri(pathOrUri: string): string {
 }
 
 export const MAX_OCR_PAGES = 100;
+export const MAX_OCR_SEARCHABLE_INPUT_BYTES = 50 * 1024 * 1024;
+export const MAX_OCR_SEARCHABLE_IMAGE_BYTES = 20 * 1024 * 1024;
+export const MAX_OCR_SEARCHABLE_TOTAL_BYTES = 60 * 1024 * 1024;
 export const DEFAULT_OCR_TIMEOUT_MS = 120_000;
+
+function formatMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function assertNotAborted(signal?: AbortSignal, deadlineMs?: number): void {
   if (signal?.aborted) {
@@ -68,6 +75,17 @@ export async function runOcrExtraction(
     await ensureDirExists(TEMP_JOBS_DIR);
 
     const normalizedPath = normalizeFsPath(inputUri);
+    if (outputFormat === 'searchable-pdf' && (await RNFS.exists(normalizedPath))) {
+      const inputStat = await RNFS.stat(normalizedPath);
+      const inputBytes = Number(inputStat.size) || 0;
+      if (inputBytes > MAX_OCR_SEARCHABLE_INPUT_BYTES) {
+        throw new PdfServiceError(
+          'LIMIT_EXCEEDED',
+          `File is ${formatMb(inputBytes)}, exceeding the ${formatMb(MAX_OCR_SEARCHABLE_INPUT_BYTES)} limit for Searchable PDF export. Use Plain Text (.txt) for larger documents.`,
+        );
+      }
+    }
+
     let isPdf =
       mimeType.toLowerCase().includes('pdf') || inputUri.toLowerCase().endsWith('.pdf');
 
@@ -102,6 +120,7 @@ export async function runOcrExtraction(
     const embeddedFont = searchableDoc
       ? await searchableDoc.embedFont(StandardFonts.Helvetica)
       : null;
+    let cumulativeSearchableImageBytes = 0;
 
     for (let i = 0; i < pageImagePaths.length; i += 1) {
       if (signal?.aborted) {
@@ -118,6 +137,22 @@ export async function runOcrExtraction(
       pageTexts.push(recognition.text.trim());
 
       if (searchableDoc && embeddedFont) {
+        const imgStat = await RNFS.stat(imagePath);
+        const imgFileBytes = Number(imgStat.size) || 0;
+        if (imgFileBytes > MAX_OCR_SEARCHABLE_IMAGE_BYTES) {
+          throw new PdfServiceError(
+            'LIMIT_EXCEEDED',
+            `Page image is ${formatMb(imgFileBytes)}, exceeding the ${formatMb(MAX_OCR_SEARCHABLE_IMAGE_BYTES)} Searchable PDF memory limit. Export Plain Text (.txt) instead.`,
+          );
+        }
+        cumulativeSearchableImageBytes += imgFileBytes;
+        if (cumulativeSearchableImageBytes > MAX_OCR_SEARCHABLE_TOTAL_BYTES) {
+          throw new PdfServiceError(
+            'LIMIT_EXCEEDED',
+            `Total page image size (${formatMb(cumulativeSearchableImageBytes)}) exceeds the ${formatMb(MAX_OCR_SEARCHABLE_TOTAL_BYTES)} Searchable PDF memory limit. Export Plain Text (.txt) instead.`,
+          );
+        }
+
         const imgBase64 = await RNFS.readFile(imagePath, 'base64');
         const imgBytes = base64ToUint8Array(imgBase64);
         const isPng =

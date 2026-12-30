@@ -1,6 +1,9 @@
 import { PDFDocument } from 'pdf-lib';
 import RNFS from 'react-native-fs';
 import {
+  MAX_JS_SINGLE_IMAGE_BYTES,
+  MAX_JS_SINGLE_PDF_BYTES,
+  MAX_JS_TOTAL_MERGE_BYTES,
   PdfServiceError,
   imagesToPdf,
   mergePdfs,
@@ -136,5 +139,39 @@ describe('pdfService unit tests', () => {
     ).rejects.toMatchObject({
       code: 'TIMEOUT',
     });
+  });
+
+  it('rejects oversized PDFs and images before reading Base64 into JS heap', async () => {
+    const src = `${TEST_DIR}/stat_dummy.pdf`;
+    const img = `${TEST_DIR}/stat_dummy.png`;
+    await createSamplePdf(src, 1);
+    await RNFS.writeFile(img, SAMPLE_PNG_BASE64, 'base64');
+
+    const statSpy = jest.spyOn(RNFS, 'stat');
+    const readSpy = jest.spyOn(RNFS, 'readFile');
+
+    // Oversized single PDF for Split (50 MB+)
+    statSpy.mockResolvedValueOnce({ size: MAX_JS_SINGLE_PDF_BYTES + 1024 } as Awaited<ReturnType<typeof RNFS.stat>>);
+    await expect(splitPdf(src, 'RANGE', '1')).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    });
+
+    // Oversized combined merge (> 80 MB total across two 45 MB PDFs)
+    statSpy
+      .mockResolvedValueOnce({ size: 45 * 1024 * 1024 } as Awaited<ReturnType<typeof RNFS.stat>>)
+      .mockResolvedValueOnce({ size: MAX_JS_TOTAL_MERGE_BYTES - 40 * 1024 * 1024 } as Awaited<ReturnType<typeof RNFS.stat>>);
+    await expect(mergePdfs([src, src])).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    });
+
+    // Oversized single image (> 20 MB)
+    statSpy.mockResolvedValueOnce({ size: MAX_JS_SINGLE_IMAGE_BYTES + 1 } as Awaited<ReturnType<typeof RNFS.stat>>);
+    await expect(imagesToPdf([img], 'A4')).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    });
+
+    expect(readSpy).not.toHaveBeenCalled();
+    statSpy.mockRestore();
+    readSpy.mockRestore();
   });
 });
