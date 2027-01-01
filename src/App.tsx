@@ -193,7 +193,15 @@ export default function App() {
 
       <footer className="border-t border-[#E2E8F0] bg-white py-6 dark:border-[#2D3748] dark:bg-[#161B26]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-[#64748B] dark:text-[#94A3B8] sm:flex-row sm:px-6">
-          <span>LocalPDF • Omkar Bhure</span>
+          <span>
+            LocalPDF • Omkar Bhure •{' '}
+            <a
+              href="mailto:Omkarbhure18@gmail.com"
+              className="transition-colors hover:text-[#2563EB] hover:underline dark:hover:text-[#60A5FA]"
+            >
+              Omkarbhure18@gmail.com
+            </a>
+          </span>
           <span>Runs completely locally in your browser RAM</span>
         </div>
       </footer>
